@@ -5139,13 +5139,16 @@ section('Follow-up tasks: assignment is the only way one reaches the field');
      (await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: dana,
        body: { task: 'x' } })).status === 403);
 
+  // Relative dates keep this overdue-versus-future fixture valid over time.
+  const taskPast = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const taskFuture = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: admin,
-    body: { task: 'Send the invoice.', due_date: '2026-08-01', priority: 'high' } });
+    body: { task: 'Send the invoice.', due_date: taskPast, priority: 'high' } });
   const mine = await jsonOf(await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: admin,
     body: { task: 'Confirm the surveillance date with the office.', assigned_to: danaId,
-            due_date: '2026-08-01', priority: 'urgent' } }));
+            due_date: taskPast, priority: 'urgent' } }));
   await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: admin,
-    body: { task: 'Upload the final video.', assigned_to: danaId, due_date: '2026-12-01' } });
+    body: { task: 'Upload the final video.', assigned_to: danaId, due_date: taskFuture } });
 
   const aws = await jsonOf(await call(env, '/cases/API-TK1/workspace', { cookie: admin }));
   ok('the office sees every task', aws.tasks.length === 3);
