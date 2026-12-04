@@ -32165,8 +32165,9 @@ function ciFormHtml(){
     ${f.fromSheet ? `<p class="hint ci-fromsheet">Carried over from the rate sheet: the client's details and the
       retainer. Check them, enter the non-refundable amount if it is blank, and confirm.</p>` : ""}
     <label class="f"><span>Client name</span><input id="ci_name" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_name)}"></label>
-    <label class="f"><span>Phone number</span><input id="ci_phone" type="tel" inputmode="tel" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_phone)}"></label>
-    <label class="f"><span>Email address <span class="optn">(optional)</span></span><input id="ci_email" type="email" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_email)}"></label>
+    <p class="hint">Enter at least one contact method: phone number for text, or email address for email.</p>
+    <label class="f"><span>Phone number <span class="optn">(optional with email)</span></span><input id="ci_phone" type="tel" inputmode="tel" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_phone)}"></label>
+    <label class="f"><span>Email address <span class="optn">(optional with phone)</span></span><input id="ci_email" type="email" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_email)}"></label>
     <fieldset class="ci-choices"><legend>Retainer</legend>
       ${o.presets.map(p => opt(p.value, `<b>${esc(p.retainer)}</b>`)).join("")}
       ${opt("custom", "<b>Custom retainer</b>")}
@@ -32231,10 +32232,10 @@ function ciTermsHtml(t){
 function ciShareHtml(l, big){
   const sz = big ? "" : " sm";
   return `<div class="ci-share">
-    <a class="btn accent${sz} ci-text" href="${esc(ciSmsHref(l.client_phone, l.message))}" data-act="ciShared"
-      data-via="text" data-id="${esc(l.id)}">Text Client</a>
+    ${l.client_phone ? `<a class="btn accent${sz} ci-text" href="${esc(ciSmsHref(l.client_phone, l.message))}" data-act="ciShared"
+      data-via="text" data-id="${esc(l.id)}">Text Client</a>` : ""}
     <button class="btn ghost${sz}" data-act="ciCopy" data-id="${esc(l.id)}">Copy Link</button>
-    ${l.client_email ? `<button class="btn ghost${sz}" data-act="ciEmail" data-id="${esc(l.id)}">Email Client</button>` : ""}
+    ${l.client_email ? `<button class="btn ${l.client_phone ? "ghost" : "accent"}${sz}" data-act="ciEmail" data-id="${esc(l.id)}">Email Client</button>` : ""}
   </div>`;
 }
 
@@ -32248,9 +32249,7 @@ function ciSentHtml(){
       <b>${esc(ciPayWords(l.payment_methods))}</b>. The client sees them after submitting.</p>` : ""}
     <label class="f"><span>Secure client link</span><input id="ci_url" readonly value="${esc(l.url || "")}"></label>
     ${l.url ? ciShareHtml(l, true) : ""}
-    <p class="note">Text Client opens your phone's messages with the number and the message filled in &mdash;
-      you press send there. The portal records that the composer was opened, not that the text arrived.
-      The link works for ${esc(String((CI.options || {}).link_days || 30))} days and can be revoked at any time.</p>
+    <p class="note">${l.client_phone ? "Text Client opens your phone's messages with the number and the message filled in &mdash; you press send there. The portal records that the composer was opened, not that the text arrived. " : ""}${l.client_email ? "Email Client sends the secure link to the email address provided. " : ""}The link works for ${esc(String((CI.options || {}).link_days || 30))} days and can be revoked at any time.</p>
     ${CI_MSG ? `<div class="note" role="status">${esc(CI_MSG)}</div>` : ""}
     ${CI_ERR ? `<div class="err" role="alert">${esc(CI_ERR)}</div>` : ""}
     <div class="ci-acts"><button class="btn ghost" data-act="ciPreview" data-id="${esc(l.id)}">Preview Client Form</button>
@@ -32266,7 +32265,7 @@ function ciRowHtml(l){
   const open = ["submitted", "reviewed"].includes(l.status);
   return `<li class="ci-row" data-id="${esc(l.id)}">
     <div class="ci-row-h"><b class="ci-name">${esc(l.client_name)}</b><span class="tag ${tone}">${esc(word)}</span></div>
-    <div class="ci-row-m">${esc(l.client_phone)}${l.client_email ? ` &middot; ${esc(l.client_email)}` : ""}</div>
+    <div class="ci-row-m">${esc(l.client_phone)}${l.client_email ? `${l.client_phone ? " &middot; " : ""}${esc(l.client_email)}` : ""}</div>
     <div class="ci-row-m">Retainer <b>${esc(l.retainer)}</b> &middot; Non-refundable <b>${
       l.non_refundable == null ? "not entered yet" : esc(l.non_refundable)}</b></div>
     <div class="ci-row-d">${l.submitted_at ? `Submitted ${esc(ciWhen(l.submitted_at))}`
@@ -32517,7 +32516,7 @@ async function ciSave(draft){
   if(!draft){
     const r = ciChoice(f);
     if(!String(f.client_name).trim()){ f.err = "Enter the client's name."; paint(); return; }
-    if(!String(f.client_phone).trim()){ f.err = "Enter the client's mobile number so the link can be texted."; paint(); return; }
+    if(!String(f.client_phone).trim() && !String(f.client_email).trim()){ f.err = "Enter the client's phone number or email address."; paint(); return; }
     if(r.err){ f.err = r.err; paint(); return; }
     if(!f.confirm){ f.err = "Confirm the retainer and non-refundable amount before creating the link."; paint(); return; }
   }

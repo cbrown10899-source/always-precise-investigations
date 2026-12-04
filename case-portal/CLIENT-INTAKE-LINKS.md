@@ -8,11 +8,11 @@ directory is never deployed.
 
 1. **Office (phone or desk):** Home → **Prepare & Send Client Intake** (or the rail's
    **Client Intakes**, or the private Rate Sheet card's *Prepare client intake with
-   retainer*). Enter name, mobile number, optional email; choose a retainer
+   retainer*). Enter name and at least one contact method (mobile number or email); choose a retainer
    ($1,600 … $4,000, or Custom); **type the non-refundable amount for this client**;
    both show in the summary as typed; tick the confirmation of both amounts;
    **Create Secure Client Link**.
-2. **Send:** **Text Client** opens the phone's messages app (`sms:` link) with the
+2. **Send:** **Text Client** (when a mobile number was given) opens the phone's messages app (`sms:` link) with the
    number and the owner's message; **Copy Link**; **Email Client** (Resend, when an
    address was given and email is configured). The portal records that the composer
    was *opened* — never that a text was delivered.
