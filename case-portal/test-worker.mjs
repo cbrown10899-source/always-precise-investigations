@@ -5139,13 +5139,16 @@ section('Follow-up tasks: assignment is the only way one reaches the field');
      (await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: dana,
        body: { task: 'x' } })).status === 403);
 
+  // Relative dates keep this overdue-versus-future fixture valid over time.
+  const taskPast = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  const taskFuture = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: admin,
-    body: { task: 'Send the invoice.', due_date: '2026-08-01', priority: 'high' } });
+    body: { task: 'Send the invoice.', due_date: taskPast, priority: 'high' } });
   const mine = await jsonOf(await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: admin,
     body: { task: 'Confirm the surveillance date with the office.', assigned_to: danaId,
-            due_date: '2026-08-01', priority: 'urgent' } }));
+            due_date: taskPast, priority: 'urgent' } }));
   await call(env, '/cases/API-TK1/tasks', { method: 'POST', cookie: admin,
-    body: { task: 'Upload the final video.', assigned_to: danaId, due_date: '2026-12-01' } });
+    body: { task: 'Upload the final video.', assigned_to: danaId, due_date: taskFuture } });
 
   const aws = await jsonOf(await call(env, '/cases/API-TK1/workspace', { cookie: admin }));
   ok('the office sees every task', aws.tasks.length === 3);
@@ -24916,7 +24919,13 @@ section('Client intake links: the office confirms before a link exists, and the 
   const row = await env.DB.prepare('SELECT retainer_cents FROM client_intake_link WHERE id = ?').bind(id).first();
   ok('and the stored retainer did not move', row.retainer_cents === 240000);
   ({ res, j } = await cilMake(env, admin, { retainer_choice: '2000', client_phone: '' }));
-  ok('the client\'s phone is required, so the link can be texted', res.status === 400 && j.code === 'client_phone_required');
+  ok('at least one contact method is required', res.status === 400 && j.code === 'client_contact_required');
+  ({ res, j } = await cilMake(env, admin, { retainer_choice: '2000', client_phone: '', client_email: 'email-only@example.com' }));
+  ok('email alone creates a secure intake link', res.status === 201 && j.link.client_phone === '' && j.link.client_email === 'email-only@example.com' && j.link.status === 'ready');
+  ({ res, j } = await cilMake(env, admin, { retainer_choice: '2000', client_phone: '123', client_email: 'email-only@example.com' }));
+  ok('an invalid phone is still rejected when supplied', res.status === 400 && j.code === 'bad_phone');
+  ({ res, j } = await cilMake(env, admin, { retainer_choice: '2000', client_phone: '', client_email: 'invalid' }));
+  ok('an invalid email alone is rejected', res.status === 400 && j.code === 'bad_email');
   ({ res, j } = await cilMake(env, admin, { retainer_choice: '2000', client_name: ' ' }));
   ok('and so is the client\'s name', res.status === 400 && j.code === 'client_name_required');
   ({ res, j } = await cilMake(env, admin, { retainer_choice: '2000', client_email: 'not-an-email' }));
@@ -25231,7 +25240,7 @@ section('Client intake links: expired and revoked links refuse, and Resend renew
 section('Client intake links: Email Client goes through the one sender, or says it did not');
 {
   const { env, admin } = await cilSetup();
-  const { j } = await cilMake(env, admin, { retainer_choice: '3600', client_email: 'client@example.com' });
+  const { j } = await cilMake(env, admin, { retainer_choice: '3600', client_phone: '', client_email: 'client@example.com' });
   let res = await call(env, `/client-intakes/${j.link.id}/email`, { method: 'POST', cookie: admin });
   ok('with email not configured, it refuses and says so', res.status === 502 && (await jsonOf(res)).code === 'email_not_sent');
   env.RESEND_API_KEY = 'k';

@@ -18688,11 +18688,11 @@ function cilClientFields(b) {
   if (!name) return { error: "Enter the client's name.", code: 'client_name_required' };
   const phone = cilText(b.client_phone, 40);
   const digits = phone.replace(/\D/g, '');
-  if (!phone) return { error: "Enter the client's mobile number so the link can be texted.", code: 'client_phone_required' };
-  if (digits.length < 10 || digits.length > 15) {
+  if (phone && (digits.length < 10 || digits.length > 15)) {
     return { error: 'Enter the phone number with its area code, like (434) 555-0123.', code: 'bad_phone' };
   }
   const email = cilText(b.client_email, 200);
+  if (!phone && !email) return { error: "Enter the client's phone number or email address.", code: 'client_contact_required' };
   if (email && !cilEmailOk(email)) return { error: 'That email address does not look complete.', code: 'bad_email' };
   const r = clientIntakeRetainer(b);
   if (r.error) return r;
