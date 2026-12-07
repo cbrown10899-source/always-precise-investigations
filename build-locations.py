@@ -830,9 +830,12 @@ def main():
     # still said 2026-09-04. lastmod is the one sitemap hint Google says it uses,
     # and this is the site's most important URL, so a second date to keep in step
     # by hand is the drift the one-writer rule exists to stop.
-    urls = [(f"{DOMAIN}/", "1.0", "monthly", CONTENT_REVISED),
-            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", CONTENT_REVISED),
-            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", CONTENT_REVISED),
+    # These three hand-written pages received local relevance edits on Dec 7.
+    # Keep the unchanged generated pages and other service pages on their existing date.
+    local_revision = max(CONTENT_REVISED, "2026-12-07")
+    urls = [(f"{DOMAIN}/", "1.0", "monthly", local_revision),
+            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", local_revision),
+            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", local_revision),
             (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", CONTENT_REVISED),
             (f"{DOMAIN}/insurance-investigations/vendor-information/", "0.5", "yearly", CONTENT_REVISED),
             # Legal is hand-written like the three service pages above it, and it is
