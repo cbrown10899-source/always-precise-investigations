@@ -292,6 +292,9 @@
     if (!x || !x.length) return;
     if (x[0] === 'door' && x[1]) {
       HINT = { door: String(x[1].door || '').slice(0, 12), svc: String(x[1].svc || '').slice(0, 16) };
+    } else if (x[0] === 'act' && (x[1] === 'inquiry_started' || x[1] === 'inquiry_submitted')) {
+      // Bare conversion signal only: no form values, case number or service.
+      act(x[1]);
     } else if (x[0] === 'act' && x[1] === 'intake_started') {
       act('intake_started');
     } else if (x[0] === 'act' && x[1] === 'intake_submitted' && x[2]) {

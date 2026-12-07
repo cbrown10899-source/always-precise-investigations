@@ -437,6 +437,8 @@ const ACTIONS = Object.freeze({
   intake_opened: 'Opened intake page',
   intake_started: 'Started intake',
   intake_submitted: 'Submitted intake form',
+  inquiry_started: 'Started quick inquiry',
+  inquiry_submitted: 'Quick inquiry delivery reported',
 });
 const TIER_LABEL = Object.freeze({ browsing: 'Browsing', interested: 'Interested', high: 'High intent' });
 
@@ -459,6 +461,7 @@ function pageInfo(path) {
   if (city) return { label: `Private Investigator — ${titleCase(city[1])}`, service: 'private' };
   if (/^\/private-investigator(\/|$)/.test(p)) return { label: 'Private Investigator', service: 'private' };
   if (/^\/intake(\/|$)/.test(p)) return { label: 'Intake', service: null, intake: true };
+  if (/^\/inquiry\/?$/.test(p)) return { label: 'Quick inquiry', service: null };
   if (/^\/privacy(\.html)?\/?$/.test(p)) return { label: 'Privacy Policy', service: null };
   return { label: p, service: null };
 }
@@ -822,9 +825,14 @@ async function applyQueue(env, vid, items, now, skew) {
     if (!Object.hasOwn(ACTIONS, name) || name === 'intake_opened') continue;
     const onIntake = /^\/intake(\/|$)/.test(String(page.path));
     if ((name === 'intake_started' || name === 'intake_submitted') && !onIntake) continue;
+    const inquiryAction = name === 'inquiry_started' || name === 'inquiry_submitted';
+    if (inquiryAction && !/^\/inquiry\/?$/.test(String(page.path))) continue;
     const at = eventAt(it.t, skew, Number(page.at) - 5_000, now);
     let id, detail = null, service = null, related = null;
-    if (name === 'intake_started') {
+    if (inquiryAction) {
+      // One signal of each type per page; never associate a case or service.
+      id = `${page.id}:${name}`;
+    } else if (name === 'intake_started') {
       id = `${page.id}:started`;
     } else if (name === 'intake_submitted') {
       /* THE LINK TO AN INTAKE. Deterministic and first-party: this event

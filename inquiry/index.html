@@ -229,12 +229,26 @@ document.querySelectorAll('input[name="best"]').forEach(r => r.addEventListener(
   if(custom) $("iq_best_custom").focus();
 }));
 
+// Anonymous measurement only; never pass a field value or request number.
+let inquiryStarted = false, inquirySubmitted = false;
+function inquiryNote(name) {
+  try { (window.APIVisitQ = window.APIVisitQ || []).push(["act", name]); } catch(e) {}
+}
+function noteInquiryStart() {
+  if(inquiryStarted) return;
+  inquiryStarted = true;
+  inquiryNote("inquiry_started");
+}
+$("iqForm").addEventListener("input", ev => {
+  if(ev.isTrusted && ev.target.id !== "iq_hp") noteInquiryStart();
+});
 let BUSY = false;
 $("iqForm").addEventListener("submit", async ev => {
   ev.preventDefault();
   if(BUSY) return;
   $("gerr").textContent = "";
   if(!validate()) return;
+  if(!$('iq_hp').value) noteInquiryStart();
   const contact = (document.querySelector('input[name="contact"]:checked') || {}).value || "";
   const bestPick = (document.querySelector('input[name="best"]:checked') || {}).value || "";
   /* A custom time is what they typed; "custom" with nothing typed is no answer. */
@@ -275,6 +289,11 @@ $("iqForm").addEventListener("submit", async ev => {
       ? "Open the case portal at /portal/ and search this request number. The details are deliberately not in this email."
       : "THIS INQUIRY WAS NOT RECORDED. Call or text the contact above today."
   });
+  // A screen shown to a bot/held request is not a conversion. Failed delivery is not one either.
+  if(!hold && (stored || notified) && !inquirySubmitted){
+    inquirySubmitted = true;
+    inquiryNote("inquiry_submitted");
+  }
   showDone(p, stored || notified || hold);
   BUSY = false;
 });

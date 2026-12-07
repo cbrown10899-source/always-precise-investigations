@@ -661,6 +661,30 @@ async function sha256(s) {
   CLOCK = null;
 }
 
+// --- anonymous short inquiry conversion signals: route-bound and deduplicated
+{
+  clockAt('2026-10-09T15:00:00Z');
+  const env = journeyEnv();
+  const T = tok('inquiry');
+  await page(env, T, 'pvInquiry001', '/');
+  tick(5_000);
+  await track(env, T, [act('pvInquiry001', 'inquiry_submitted')]);
+  ok('inquiry submission signal rejected off inquiry route', !one(env, "SELECT 1 FROM visitor_event WHERE name = 'inquiry_submitted'"));
+  await page(env, T, 'pvInquiry002', '/inquiry/');
+  tick(5_000);
+  await track(env, T, [
+    act('pvInquiry002', 'inquiry_started'),
+    act('pvInquiry002', 'inquiry_started'),
+    act('pvInquiry002', 'inquiry_submitted', { n: 'TEST-DO-NOT-STORE', s: 'custody', narrative: 'TEST-DO-NOT-STORE' }),
+    act('pvInquiry002', 'inquiry_submitted'),
+  ]);
+  const events = rows(env, "SELECT name, service, detail, related_submission_id FROM visitor_event WHERE name IN ('inquiry_started','inquiry_submitted') ORDER BY rowid");
+  ok('inquiry start and submission each recorded once without case, service or detail', events.length === 2 && events[0].name === 'inquiry_started' && events[1].name === 'inquiry_submitted' && events.every(e => e.service === null && e.detail === null && e.related_submission_id === null), JSON.stringify(events));
+  ok('inquiry signals do not create a full-intake link or alert', !one(env, "SELECT 1 FROM visitor WHERE intake_case IS NOT NULL") && !one(env, "SELECT 1 FROM visitor_alert WHERE kind = 'intake'"));
+  ok('inquiry analytics does not store supplied narrative or case number', !everything(env).includes('TEST-DO-NOT-STORE'));
+  CLOCK = null;
+}
+
 // --- actions: a fixed vocabulary, counted once, capped per visit
 {
   clockAt('2026-10-09T15:00:00Z');
