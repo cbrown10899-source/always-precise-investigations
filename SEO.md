@@ -578,3 +578,119 @@ diagnosis to run again, not a reason to add a page.
   owner's.
 - **Referral upload** stays unbuilt, and **claimant phone** stays out of the
   form. Neither is an SEO change; both are recorded in `CLAUDE.md`.
+
+## 15. December 11 pass: live verification, Bedford, and promises the pages could not keep (2026-12-11)
+
+Inputs: the owner's campaign figures through 2026-12-09 (28-day impressions 771
+vs 556, clicks 32 vs 29, CTR 4.15% vs 5.22%; Bedford 85 impressions at average
+position 11.4, Lynchburg 55, Child Custody 36, Legal 21, Insurance 7,
+Infidelity 6, none of those landing pages with a click). No newer Search
+Console data exists in this repository; nothing below re-reads it.
+
+### Live verification (curl, from this container, 2026-12-11)
+
+| Request | Result |
+| --- | --- |
+| `http://alwayspreciseinvestigations.net/` | 301 to `https://alwayspreciseinvestigations.net/`, one hop, then 200 |
+| `https://alwayspreciseinvestigations.net/` | 200, self-canonical, HSTS `max-age=31536000; includeSubDomains; preload` |
+| `http://…/private-investigator/bedford-va/?utm_source=x` | 301 to the https URL with the query string kept |
+| `/index.html`, `/private-investigator/bedford-va`, `/infidelity-investigations` | 308 to the slash/clean form, one hop |
+| `/private-investigator/forest-va` and `/forest-va/` (#371) | 301 to `/private-investigator/lynchburg-va/`; the query string is kept |
+| `http://…/private-investigator/forest-va` | two hops (http→https, then 301 to Lynchburg); no loop. Not a defect worth a rule |
+| all 13 sitemap URLs | 200 with no redirect; the live sitemap is byte-identical to the repository's |
+| `robots.txt` | `Allow: /` and the sitemap line |
+| an unknown path | 404 |
+| `/.well-known/build.txt` | `commit: bda9735`, built 2026-12-08T15:06:11Z (the #371 merge) |
+| **`www.` (http and https)** | **NOT VERIFIED.** This session's network allowlist refuses the host and its DNS resolver answers nothing for it, so neither "it redirects" nor "it does not exist" can be claimed from here. Owner: open `http://www.alwayspreciseinvestigations.net/` in a browser, or allow the host for the next session |
+
+The HTTP-vs-HTTPS homepage rows the owner saw for the Lynchburg query are
+consistent with historical reporting: HTTP answers a single 301 to the
+canonical HTTPS URL today. Nothing was changed there.
+
+### Homepage vs Lynchburg page
+
+Both target the Lynchburg query (homepage title *Private Investigator Lynchburg
+VA | Licensed PI Since 2014*; city title *Private Investigator Lynchburg, VA |
+Cheating & Surveillance*). There is no evidence of cannibalization — no data
+shows the two URLs alternating for one query, and the homepage holds 2.4 over 28
+days on very low volume. **Nothing on either page was touched.**
+
+### Bedford — what changed and what did not
+
+- **Description** (title, H1, URL and canonical untouched): named neither
+  Bedford County nor Smith Mountain Lake, both places the page answers for. Now
+  *"Private investigator for Bedford, VA, Bedford County and Smith Mountain
+  Lake. Confidential cheating spouse, custody and surveillance. Call (434)
+  907-0975."* (154 characters), through a per-place `desc` field so no other
+  city's description moved.
+- **One civic fact**, the shape of Charlottesville's and Roanoke's notes:
+  Bedford became a town of Bedford County on July 1, 2013, so older records may
+  still say Bedford City. Verifiable, unrepeatable, and about the place, not us.
+- **Not changed, on evidence:** internal links (homepage, hub, Lynchburg,
+  Roanoke, Infidelity, Custody, Legal and Insurance already link Bedford in
+  their bodies); mobile (call and intake both in the first screen at 390 and
+  320, sticky bar, no sideways scroll); structured data (unchanged).
+
+### Promises the pages could not keep — all six city pages, Infidelity, Insurance
+
+The generated city pages said adultery documentation was *"meeting the standard
+Virginia courts expect"*, that *"a licensed investigator is worth having
+precisely because the documentation holds up"*, and answered **"No."** to *"Will
+my spouse or the subject know I hired an investigator?"*. Infidelity said
+*"Lawful physical surveillance, properly documented, is what holds up"* and
+answered "No." to the same question; Insurance said its records were kept *"so
+they hold up"*. Whether evidence is admitted is for the attorney and the court,
+and nobody can promise a subject never grows suspicious. Each sentence now says
+what the firm actually does, and defers the rest to counsel. The Child Custody
+and Legal pages already did this (*"Admissibility … is your attorney's
+territory"*, *"Not from us."*), so they were left alone.
+
+A deploy guard holds the class over the staged bytes, visible copy and FAQPage
+schema both, with a control proving it sees each forbidden shape and passes
+"cannot guarantee a particular result". Run against master's pages it fails,
+naming Infidelity and all six city pages.
+
+Sitemap `lastmod` moved to 2026-12-11 on exactly the eight URLs whose content
+changed; the homepage, hub, Custody, Legal and Vendor keep their dates.
+
+### Competitors (free sources only; no ranking positions are claimed)
+
+A free web search cannot reproduce Google's organic order, so this records who
+appears and nothing about where. For *private investigator Lynchburg VA*,
+*private investigator Bedford VA* and *cheating spouse investigator Lynchburg
+Forest* the results were dominated by **directories** — BBB category pages
+(Lynchburg, Forest, Java), Thumbtack, ClaimsPages — plus a 2023 press release by
+Executive Security Concepts. Firms named there: Desert Eagle Investigations (Old
+Forest Rd), First Defense Security and Investigations (Fort Ave), Ingram
+Investigations, Freedom Services, Blue Ridge Private Investigations (Forest
+Rd), Ronald N. Morris and Associates (Bedford), Private Investigations by Jeff
+Spar (Roanoke, lists Bedford County). None surfaced with a dedicated local
+infidelity or custody page; our dedicated service pages are a real advantage.
+
+**Free levers this points at, all owner actions:** recent genuine Google reviews
+(the Thumbtack profile shows 4.9 from 41 reviews, the visible ones from 2016 —
+search snippet, page not opened); a consistent business listing on BBB — one
+search summary said our BBB entry lists area codes around Charlottesville
+rather than Lynchburg, **UNVERIFIED**, worth the owner checking; and the Google
+Business Profile, which this repository does not and must not touch.
+
+Sources: [BBB Lynchburg](https://bbb.org/us/va/lynchburg/category/investigator),
+[BBB Forest](https://bbb.org/us/va/forest/category/investigator),
+[BBB Java](https://www.bbb.org/us/va/java/category/investigator),
+[ClaimsPages Bedford](https://www.claimspages.com/providers/virginia/bedford/surveillance/),
+[Thumbtack](https://www.thumbtack.com/va/lynchburg/private-investigators/always-precise-investigations-llc/service/217090138032014364),
+[press release](https://markets.financialcontent.com/worldnow/article/releasewire-2023-3-23-executive-security-concepts-offers-services-of-trained-private-detectives-in-blacksburg-and-lynchburg-virginia).
+
+### Measurement (verified in code, unchanged)
+
+`beacon.js` already records phone-link presses (`call`), intake and chooser
+presses (`cta`), `inquiry_started` / `inquiry_submitted` (bare signals, no field
+values, #375) and intake start/submit, on every page the visitor can land on or
+convert from. A phone tap is a tap, not a call, and a submission is not a
+retainer; the Live Visitors page says neither.
+
+### Watch list (do not re-edit on a week's data)
+
+Bedford average position and CTR at 28 days; Infidelity (indexed 2026-12-09 —
+no URL change, no repeated indexing requests); the Lynchburg query on the
+homepage, which held 1–3 and is protected.
