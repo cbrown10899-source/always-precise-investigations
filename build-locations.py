@@ -139,7 +139,21 @@ PLACES = [
         "covers": "Bedford County and the Smith Mountain Lake / Moneta area",
         "communities": ["Bedford", "Moneta", "Smith Mountain Lake"],
         "region": "greater_lynchburg",
-        "note": "",
+        # A civic fact, the shape of Charlottesville's and Roanoke's notes: the
+        # independent city became a town of Bedford County on 1 July 2013. Older
+        # records and mailing habits still say "Bedford City", which matters to
+        # anyone searching records for an address there. Nothing about us.
+        "note": "Bedford gave up its status as an independent city and became a "
+                "town within Bedford County on July 1, 2013, so older records and "
+                "addresses may still describe it as Bedford City.",
+        # Bedford is the city page search actually shows (85 impressions in 28
+        # days at an average position of 11.4, Search Console via the owner,
+        # 2026-12-09), and the generic description named neither Bedford County
+        # nor Smith Mountain Lake, both places this page answers for. The TITLE
+        # is deliberately untouched: it is what earned the impressions.
+        "desc": "Private investigator for Bedford, VA, Bedford County and Smith "
+                "Mountain Lake. Confidential cheating spouse, custody and "
+                f"surveillance. Call {PHONE_DISPLAY}.",
         "process": True,
     },
     {
@@ -354,7 +368,7 @@ def page(p):
         f"Private Investigator {place}, VA | Surveillance",
         f"Private Investigator {place}, VA",
     ], 62)
-    desc = pick([
+    desc = pick(([p["desc"]] if p.get("desc") else []) + [
         f"Licensed PI covering {covers}. Surveillance, cheating spouse, custody, "
         f"insurance claims and legal support. Free consult: {PHONE_DISPLAY}.",
         f"Licensed PI serving {place}, VA — surveillance, cheating spouse, custody "
@@ -376,9 +390,10 @@ def page(p):
          "written reports prepared to be usable by your attorney. "
          "We do not give legal advice; your attorney decides how evidence is used."),
         (f"Will my spouse or the subject know I hired an investigator in {place}?",
-         "No. Surveillance is covert by design, and our work with you is confidential. Investigators use "
-         "unmarked vehicles and keep their distance; the goal is documentation without any change in the "
-         "subject's behavior."),
+         "Not from us. Surveillance is covert by design, and our work with you is confidential. "
+         "Investigators use unmarked vehicles, keep their distance and never contact the subject. No one "
+         "can promise a subject never grows suspicious, but the goal is documentation without any change "
+         "in their behavior."),
         (f"How quickly can an investigator get to {place}?",
          f"{place} sits inside our regular service area and is reached on {corridor}, so most cases "
          "can be scheduled within a few days — and urgent matters sooner. Timing often matters more "
@@ -466,7 +481,7 @@ def page(p):
                      "Discreet documentation when you need to know — time-stamped video, written "
                      f'timelines, and photographs. <a href="{DOMAIN}/infidelity-investigations/">'
                      f'How we document infidelity in {esc(place)} &rarr;</a>'),
-        "adultery": ("Adultery evidence for divorce", "Independent corroboration prepared for your attorney, meeting the standard Virginia courts expect."),
+        "adultery": ("Adultery evidence for divorce", "Dated, time-stamped documentation your attorney can weigh as independent corroboration. How it is used in court is their call."),
         "surv": ("Surveillance", "Covert, documented, and quoted by the hour — no hidden mileage or travel fees in our service area."),
         # THE ONE CONTEXTUAL LINK TO THE CUSTODY PAGE, and it is here for the
         # reason the infidelity link above is: every city page carries a custody
@@ -597,8 +612,8 @@ def page(p):
   what was observed, prepared so your attorney can use it. What we do not do is trespass, record private
   conversations we have no right to record, place tracking devices on vehicles we have no authority to
   touch, or access accounts. Evidence gathered improperly can be excluded and can create legal exposure
-  for the client who asked for it; a licensed investigator is worth having precisely because the
-  documentation holds up.</p>
+  for the client who asked for it, so we work only by lawful means — and whether any of it is used,
+  and how, is a decision for your attorney.</p>
   <p class="disclaim">Nothing here is legal advice. Questions about grounds for divorce, custody, or how
   evidence will be treated in your case belong with a Virginia family-law attorney.</p>
 </div></section>
@@ -833,10 +848,14 @@ def main():
     # These three hand-written pages received local relevance edits on Dec 7.
     # Keep the unchanged generated pages and other service pages on their existing date.
     local_revision = max(CONTENT_REVISED, "2026-12-07")
+    # Dec 11: the six city pages, Infidelity and Insurance dropped wording that
+    # promised outcomes or admissibility ("holds up", "meeting the standard
+    # Virginia courts expect", "No." to "will they know?"). Only those move.
+    claims_revision = max(CONTENT_REVISED, "2026-12-11")
     urls = [(f"{DOMAIN}/", "1.0", "monthly", local_revision),
-            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", local_revision),
+            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", claims_revision),
             (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", local_revision),
-            (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", CONTENT_REVISED),
+            (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", claims_revision),
             (f"{DOMAIN}/insurance-investigations/vendor-information/", "0.5", "yearly", CONTENT_REVISED),
             # Legal is hand-written like the three service pages above it, and it is
             # MEANT TO BE INDEXED (Unit 37A). It was added to sitemap.xml by hand and
@@ -846,7 +865,7 @@ def main():
             # not in this list is not in the sitemap after the next rebuild.
             (f"{DOMAIN}/legal-investigations/", "0.9", "monthly", CONTENT_REVISED),
             (f"{DOMAIN}/private-investigator/", "0.9", "monthly", CONTENT_REVISED)]
-    urls += [(f'{DOMAIN}/private-investigator/{q["slug"]}/', "0.8", "monthly", CONTENT_REVISED)
+    urls += [(f'{DOMAIN}/private-investigator/{q["slug"]}/', "0.8", "monthly", claims_revision)
              for q in PLACES]
     body = "".join(
         f"  <url>\n    <loc>{u}</loc>\n    <lastmod>{m}</lastmod>\n"

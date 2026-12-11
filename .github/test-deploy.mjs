@@ -376,6 +376,34 @@ section('The manifest describes the site honestly');
   }
   ok('no public page shows a dollar figure', money.length === 0, money.join(' | '));
 
+  /* --- NO PAGE PROMISES AN OUTCOME OR ADMISSIBILITY (2026-12-11) ----------
+     The six city pages said adultery evidence was "meeting the standard
+     Virginia courts expect", that "the documentation holds up", and answered
+     "No." to "will my spouse know I hired an investigator?" — Infidelity said
+     the same. Whether evidence is admitted is the attorney's and the court's
+     call, and nobody can promise a subject never grows suspicious. Checked as
+     a class over the staged bytes, visible copy and FAQPage schema alike. The
+     phrases are specific on purpose: "cannot guarantee a particular result"
+     and "never holds up an urgent assignment" are the opposite of a promise. */
+  const promises = [];
+  const PROMISE = /documentation holds up|is what holds up|meeting the standard [^.]{0,30}courts expect|(?:is|are|will be) admissible|guaranteed? (?:results?|outcomes?|evidence)/i;
+  const DETECT_NO = /(?:know|find out)[^?<"]{0,60}hired[^?<"]{0,40}\?(?:<\/h3>\s*<p>|",\s*"acceptedAnswer":\s*\{\s*"@type":\s*"Answer",\s*"text":\s*")No\./i;
+  for (const f of publicPages) {
+    const t = readAll(f);
+    const m = t.match(PROMISE);
+    if (m) promises.push(`${path.relative(site, f)}: "${m[0]}"`);
+    if (DETECT_NO.test(t)) promises.push(`${path.relative(site, f)}: answers "No." to whether the subject will know`);
+  }
+  ok('no public page promises admissibility, a result, or that a subject will never know', promises.length === 0, promises.join(' | '));
+  ok('the outcome guard sees each shape it forbids (control)',
+     PROMISE.test('a licensed investigator is worth having because the documentation holds up') &&
+     PROMISE.test('meeting the standard Virginia courts expect') &&
+     DETECT_NO.test('<h3>Will my spouse know I hired an investigator in Bedford?</h3><p>No. Surveillance') &&
+     DETECT_NO.test('"name": "Will my spouse find out I hired an investigator?", "acceptedAnswer": {"@type": "Answer", "text": "No. Surveillance') &&
+     !PROMISE.test('Investigative work cannot guarantee a particular result or finding.') &&
+     !PROMISE.test('it never holds up an urgent assignment') &&
+     !DETECT_NO.test('<h3>Will my spouse find out I hired an investigator?</h3><p>Not from us.'));
+
   const pricingWords = [];
   for (const f of publicPages) {
     const t = readAll(f);
