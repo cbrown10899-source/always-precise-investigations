@@ -838,23 +838,16 @@ def main():
     # The sitemap is regenerated wholesale below, so every non-generated page has
     # to be listed here too — otherwise a rebuild silently drops it. The three
     # service pages are hand-written and live outside PLACES.
-    # THE HOMEPAGE READS THE SAME CONSTANT AS EVERY OTHER URL. It carried a
-    # frozen literal of its own and went stale: the three geography units of
-    # 2026-09-13 each edited index.html — the brand line, the process card, the
-    # areaServed list and the process Offer's own areaServed — while its lastmod
-    # still said 2026-09-04. lastmod is the one sitemap hint Google says it uses,
-    # and this is the site's most important URL, so a second date to keep in step
-    # by hand is the drift the one-writer rule exists to stop.
-    # These three hand-written pages received local relevance edits on Dec 7.
-    # Keep the unchanged generated pages and other service pages on their existing date.
-    local_revision = max(CONTENT_REVISED, "2026-12-07")
-    # Dec 11: the six city pages, Infidelity and Insurance dropped wording that
+    # Dec 12: callback link on Home, service-specific mobile intake on both
+    # private service pages, and legal references on Infidelity.
+    private_revision = max(CONTENT_REVISED, "2026-12-12")
+    # Dec 11: the six city pages and Insurance dropped wording that
     # promised outcomes or admissibility ("holds up", "meeting the standard
     # Virginia courts expect", "No." to "will they know?"). Only those move.
     claims_revision = max(CONTENT_REVISED, "2026-12-11")
-    urls = [(f"{DOMAIN}/", "1.0", "monthly", local_revision),
-            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", claims_revision),
-            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", local_revision),
+    urls = [(f"{DOMAIN}/", "1.0", "monthly", private_revision),
+            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", private_revision),
+            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", private_revision),
             (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", claims_revision),
             (f"{DOMAIN}/insurance-investigations/vendor-information/", "0.5", "yearly", CONTENT_REVISED),
             # Legal is hand-written like the three service pages above it, and it is

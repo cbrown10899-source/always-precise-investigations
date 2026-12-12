@@ -223,6 +223,18 @@ async function notifyFirm(n){
    approved sentence when that is the answer chosen (the 2026-09-13 rule). */
 $("iq_type").addEventListener("change", () => { $("h_type").hidden = $("iq_type").value !== "Process Serving"; });
 
+// Use only a known choice. Never put form input in a URL or store the choice.
+if(location.hash.startsWith("#service=")){
+  const key = location.hash.slice("#service=".length);
+  const labels = { custody: "Child Custody", relationship: "Spouse / Relationship",
+                   process: "Process Serving", other: "Other Private Investigation" };
+  if(Object.prototype.hasOwnProperty.call(labels, key) && !$("iq_type").value){
+    $("iq_type").value = labels[key];
+    $("h_type").hidden = key !== "process";
+  }
+  try { history.replaceState(history.state, "", location.pathname + location.search); } catch(e) {}
+}
+
 document.querySelectorAll('input[name="best"]').forEach(r => r.addEventListener("change", () => {
   const custom = (document.querySelector('input[name="best"]:checked') || {}).value === "custom";
   $("bt_custom_wrap").hidden = !custom;

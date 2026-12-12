@@ -44,17 +44,12 @@
     font-size:.78rem;font-weight:600;letter-spacing:.02em;min-height:32px;}
   .top .home:hover{color:#fff;text-decoration:underline;}
   .top .home:focus-visible{outline:2px solid var(--gold);outline-offset:3px;color:#fff;}
-  /* On a phone it keeps the 44px tap floor without growing the band by 44px:
-     the 44px box overdraws into the band's own padding through negative
-     margins, so the ROW it occupies is ~26px while the target stays 44.
-     Measured at 390: identity row 71 + paddings 20 + this row 34 + 2 gap
-     = 127, against 103 before the link existed. The negative top margin must
-     leave the box's own top INSIDE the band (a box poking above the viewport
-     is a tap that misses), and the bottom must clear the identity row. */
+  /* Use only the padding above the link for its 44px target. A negative
+     bottom margin overlaps the logo when the identity fits on one line. */
   @media(max-width:520px){
-    .top{padding:8px 16px 12px;}
+    .top{padding:8px 16px;}
     .top .homerow{margin-bottom:2px;}
-    .top .home{min-height:44px;margin:-6px 0 -4px;font-size:.8rem;}
+    .top .home{min-height:44px;margin:-6px 0 0;font-size:.8rem;}
   }
 
   main{max-width:680px;margin:0 auto;padding:20px 16px 60px;}

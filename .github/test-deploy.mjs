@@ -386,7 +386,7 @@ section('The manifest describes the site honestly');
      phrases are specific on purpose: "cannot guarantee a particular result"
      and "never holds up an urgent assignment" are the opposite of a promise. */
   const promises = [];
-  const PROMISE = /documentation holds up|is what holds up|meeting the standard [^.]{0,30}courts expect|(?:is|are|will be) admissible|guaranteed? (?:results?|outcomes?|evidence)/i;
+  const PROMISE = /documentation holds up|is what holds up|survives a courtroom|meeting the standard [^.]{0,30}courts expect|(?:is|are|will be) admissible|guaranteed? (?:results?|outcomes?|evidence)/i;
   const DETECT_NO = /(?:know|find out)[^?<"]{0,60}hired[^?<"]{0,40}\?(?:<\/h3>\s*<p>|",\s*"acceptedAnswer":\s*\{\s*"@type":\s*"Answer",\s*"text":\s*")No\./i;
   for (const f of publicPages) {
     const t = readAll(f);
@@ -397,6 +397,7 @@ section('The manifest describes the site honestly');
   ok('no public page promises admissibility, a result, or that a subject will never know', promises.length === 0, promises.join(' | '));
   ok('the outcome guard sees each shape it forbids (control)',
      PROMISE.test('a licensed investigator is worth having because the documentation holds up') &&
+     PROMISE.test('is what survives a courtroom') &&
      PROMISE.test('meeting the standard Virginia courts expect') &&
      DETECT_NO.test('<h3>Will my spouse know I hired an investigator in Bedford?</h3><p>No. Surveillance') &&
      DETECT_NO.test('"name": "Will my spouse find out I hired an investigator?", "acceptedAnswer": {"@type": "Answer", "text": "No. Surveillance') &&
@@ -1056,11 +1057,13 @@ section('The manifest describes the site honestly');
   /* A private page's bar opens the TWO-OPTION CHOOSER (owner, 2026-11-07); the
      business pages keep their own assignment doors. */
   const DOOR = f => /^legal-investigations/.test(rel(f)) ? 'legal' : /^insurance-investigations/.test(rel(f)) ? 'insurance' : 'chooser';
+  const chooserURL = f => rel(f) === 'infidelity-investigations/index.html' ? '/get-started/?service=relationship'
+    : rel(f) === 'child-custody-investigations/index.html' ? '/get-started/?service=custody' : '/get-started/';
   const wrongDoor = [];
   for (const f of marketing) {
     const bar = (readAll(f).match(/<div class="mobile-actions"[\s\S]*?\n<\/div>/) || [''])[0];
     const doors = [...bar.matchAll(/class="ma-intake" href="([^"]+)"/g)].map(m =>
-      m[1] === '/get-started/' ? 'chooser' : (m[1].match(/^\/intake\/\?assignment=(\w+)$/) || [])[1] || m[1]);
+      m[1] === chooserURL(f) ? 'chooser' : (m[1].match(/^\/intake\/\?assignment=(\w+)$/) || [])[1] || m[1]);
     if (!/href="tel:\+14349070975"/.test(bar) || doors.length !== 1 || doors[0] !== DOOR(f)) wrongDoor.push(`${rel(f)}: ${doors.join(',') || 'no bar'}`);
   }
   ok('every page has the phone bar, its Call is the firm, and its intake is that page\'s own door', wrongDoor.length === 0, wrongDoor.join(' | '));
@@ -1108,7 +1111,7 @@ section('The manifest describes the site honestly');
   const homeTxt = txt(home);
   for (const line of ['PRIVATE · PROFESSIONAL · DISCREET', 'When you need answers, start here.',
     'Get help with child custody concerns, relationship questions, and other private investigation needs.',
-    'Discreet Phone Call', 'Fill Out Online Intake', "Choose the option you're most comfortable with.",
+    'Discreet Phone Call', 'Fill Out Online Intake', "Can’t talk now? Request a text or a call later.",
     'HOW CAN WE HELP?', 'Private Investigations', 'Choose your situation to begin your private online intake.',
     'FAMILY MATTERS', 'Child Custody', 'Concerns about care or well-being?', 'PERSONAL MATTERS',
     'Spouse / Relationship', 'Looking for clarity and answers?', 'Start Intake', 'Other Investigation Services',

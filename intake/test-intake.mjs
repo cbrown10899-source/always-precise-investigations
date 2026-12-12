@@ -3037,8 +3037,27 @@ for (const w of [320, 390, 768, 1280]) {
   await ctx.close();
 }
 
+section('Mobile callback and keyboard access');
+{
+  const { ctx, page } = await homePage(390);
+  const callback = page.locator('.hero-support a');
+  ok('callback link is a full tap target', (await callback.boundingBox()).height >= 44);
+  const trigger = page.getByRole('button', {name:'Send a Message', exact:true});
+  await trigger.click();
+  ok('message opens on name', await page.evaluate(() => document.activeElement.name === 'name'));
+  await page.keyboard.press('Escape');
+  ok('Escape returns focus to the message button', await trigger.evaluate(el => document.activeElement === el));
+  await callback.click();
+  await page.waitForURL(INQ, {timeout:5000});
+  ok('callback leads to a blank quick inquiry with text preference', !await page.inputValue('#iq_type') &&
+     await page.isVisible('#iq_textfirst'));
+  await ctx.close();
+}
+
 section('Two ways in — the phone bar opens the same chooser');
-for (const path of ['', 'private-investigator/bedford-va/', 'child-custody-investigations/']) {
+for (const [path, service] of [['', ''], ['private-investigator/bedford-va/', ''],
+                               ['child-custody-investigations/', 'custody'], ['infidelity-investigations/', 'relationship']]) {
+  const expected = '/get-started/' + (service ? '?service=' + service : '');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
@@ -3046,8 +3065,8 @@ for (const path of ['', 'private-investigator/bedford-va/', 'child-custody-inves
   const bar = await page.evaluate(() => { const a = document.querySelector('.mobile-actions .ma-intake');
     const r = a && a.getBoundingClientRect(); return a ? { href: a.getAttribute('href'), t: a.innerText.trim(), vis: r.height >= 44 && r.bottom <= innerHeight + 0.5 } : null; });
   ok(`/${path}: the phone bar's Online Intake is on screen and opens the chooser`,
-     !!bar && bar.href === '/get-started/' && bar.t === 'Online Intake' && bar.vis, JSON.stringify(bar));
-  if (await tryStep(`/${path}: tapping it`, async () => { await page.locator('.mobile-actions .ma-intake').click(); await page.waitForURL(/\/get-started\/$/); }))
+     !!bar && bar.href === expected && bar.t === 'Online Intake' && bar.vis, JSON.stringify(bar));
+  if (await tryStep(`/${path}: tapping it`, async () => { await page.locator('.mobile-actions .ma-intake').click(); await page.waitForURL(HOME + expected.slice(1)); }))
     ok(`/${path}: tapping it lands on the chooser`, (await page.locator('a.choice').count()) === 2);
   await ctx.close();
 }
@@ -3272,17 +3291,29 @@ section('Two ways in — the detailed intake is untouched and still reachable');
   ok('and no homepage link opens the private intake without the chooser',
      !hrefs.some(h => /^\/intake\/(\?assignment=private.*)?$/.test(h)), JSON.stringify(hrefs.filter(h => /^\/intake\//.test(h))));
   await ctx.close();
-  /* The chooser carries the type into Option 2, and refuses anything that is
-     not one of the private intake's own answers. */
+  // Both paths accept only private services. The quick form removes the fragment.
   for (const [q, want] of [['custody', '/intake/?assignment=private&service=custody'],
                            ['relationship', '/intake/?assignment=private&service=relationship'],
+                           ['other', '/intake/?assignment=private&service=other'],
+                           ['process', '/intake/?assignment=private&service=process'],
+                           ['constructor', '/intake/?assignment=private'],
                            ['claims', '/intake/?assignment=private'], ['', '/intake/?assignment=private']]) {
     const pg = await browser.newPage();
     await pg.goto(GS + (q ? '?service=' + q : '')); await pg.waitForTimeout(100);
     const h = await pg.locator('a.choice:not(.quick)').getAttribute('href');
     const quick = await pg.locator('a.choice.quick').getAttribute('href');
-    ok(`chooser ?service=${q || '(none)'}: Option 2 is ${want}, and Option 1 carries nothing`,
-       h === want && quick === '/inquiry/', JSON.stringify({ h, quick }));
+    const labels = new Map([['custody','Child Custody'], ['relationship','Spouse / Relationship'],
+                            ['process','Process Serving'], ['other','Other Private Investigation']]);
+    const label = labels.get(q) || '';
+    ok(`chooser ?service=${q || '(none)'}: both destinations preserve only valid choices`,
+       h === want && quick === '/inquiry/' + (label ? '#service=' + q : ''), JSON.stringify({ h, quick }));
+    await pg.locator('a.choice.quick').click();
+    await pg.waitForURL(INQ, {timeout: 5000});
+    ok(`quick inquiry ${q}: editable selection and coverage hint with a clean address`,
+       pg.url() === INQ && await pg.inputValue('#iq_type') === label &&
+       await pg.isVisible('#h_type') === (q === 'process') && await pg.isEnabled('#iq_type'));
+    await pg.selectOption('#iq_type', 'Child Custody');
+    ok(`quick inquiry ${q}: can change choice`, await pg.inputValue('#iq_type') === 'Child Custody' && await pg.isHidden('#h_type'));
     await pg.close();
   }
 }

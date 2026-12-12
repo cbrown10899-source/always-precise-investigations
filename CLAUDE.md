@@ -1035,8 +1035,9 @@ Confidential Inquiry** (`/inquiry/`) or **Option 2, Detailed Investigation
 Intake** (`/intake/?assignment=private`, unchanged). **Since 2026-11-08 every
 public private-client door opens the chooser** — the photo cards, the custody and
 relationship pages and the city heroes too — carrying `?service=` when the page
-knows the type, which the chooser's own script copies onto Option 2 only
-(private keys only; the quick inquiry is never handed it). A deploy guard fails
+knows the type. Both options now preserve a known private type. The quick
+form reads a short fragment and clears it on load. The homepage callback
+link opens a blank quick inquiry. The contact message box remains available. A deploy guard fails
 any public page outside `intake/` and `get-started/` that links the private
 intake directly. Discreet Phone Call and the Legal and Insurance doors still
 open their intakes directly.
