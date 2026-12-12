@@ -111,7 +111,10 @@
   .home-hero .lede{font-size:1.12rem;line-height:1.7;color:var(--on-navy);max-width:600px}
   .hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
   .hero-actions .btn{min-height:54px;font-size:1.04rem;padding:15px 22px}
-  .hero-support{margin-top:14px;font-size:.95rem;color:var(--on-navy)}
+  .hero-support{margin-top:6px;font-size:.95rem;color:var(--on-navy)}
+  .hero-support a{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-underline-offset:4px}
+  .hero-support a:hover{color:#fff}
+  .hero-support + .hero-trust{margin-top:8px}
   .hero-trust{margin-top:22px;font-size:.88rem;color:var(--on-navy-dim);letter-spacing:.01em}
 
   /* ---- sections */
@@ -215,8 +218,9 @@
   .contact .btn-ghost:hover{background:rgba(255,255,255,.08)}
 
   /* ---- the contact message dialog (unchanged behaviour, new look) */
-  .modal-back{position:fixed;inset:0;background:rgba(6,12,22,.74);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:60;overflow:auto}
-  .modal-back[hidden]{display:none}
+  .modal-back{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:inherit;position:fixed;inset:0;background:rgba(6,12,22,.74);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:60;overflow:auto}
+  .modal-back:not([open]){display:none}
+  .modal-back::backdrop{background:transparent}
   .modal{background:var(--paper);border-radius:14px;max-width:460px;width:100%;padding:24px;color:var(--ink)}
   .modal h3{font-size:1.5rem;margin-bottom:4px}
   .modal .msub{color:var(--muted);font-size:.92rem;margin-bottom:16px}
@@ -299,7 +303,7 @@
       <a class="btn btn-gold" href="tel:+14349070975"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>Discreet Phone Call</a>
       <a class="btn btn-light" href="/get-started/"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Fill Out Online Intake</a>
     </div>
-    <p class="hero-support">Choose the option you're most comfortable with.</p>
+    <p class="hero-support"><a href="/inquiry/">Can’t talk now? Request a text or a call later.</a></p>
     <p class="hero-trust">Licensed &amp; insured · Va DCJS #11-9159 · Serving Greater Lynchburg and Central Virginia since 2014</p>
   </div>
 </section>
@@ -488,21 +492,21 @@
   <a class="ma-intake" href="/get-started/"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Online Intake</a>
 </div>
 
-<div class="modal-back" id="contactModal" hidden onclick="if(event.target===this)closeContact()">
-  <div class="modal" role="dialog" aria-modal="true" aria-label="Contact Always Precise Investigations">
+<dialog class="modal-back" id="contactModal" aria-labelledby="contactTitle" onclick="if(event.target===this)closeContact()">
+  <div class="modal">
     <button class="x" onclick="closeContact()" aria-label="Close">&times;</button>
-    <h3>Contact Us</h3>
-    <p class="msub">Send a brief message with your name and number, and we'll call you back. Confidential, no obligation.</p>
+    <h3 id="contactTitle">Contact Us</h3>
+    <p class="msub">We’ll call you back. Your message is sent by email. Please save sensitive details for the call. For a text instead, use the <a href="/inquiry/">quick inquiry</a>.</p>
     <form onsubmit="sendContact(event)">
-      <label class="field"><span>Your name</span><input type="text" name="name" autocomplete="name" maxlength="200" required></label>
+      <label class="field"><span>Your name</span><input type="text" name="name" autofocus autocomplete="name" maxlength="200" required></label>
       <label class="field"><span>Phone number</span><input type="tel" name="phone" autocomplete="tel" maxlength="40" required></label>
       <label class="field"><span>How can we help?</span><textarea name="message" placeholder="Briefly describe what you need…" maxlength="5000" required></textarea></label>
       <label class="hp" aria-hidden="true">Leave this empty<input type="text" name="ref_note" tabindex="-1" autocomplete="off"></label>
       <button type="submit" class="btn btn-navy send">Send message</button>
-      <div id="c-status"></div>
+      <div id="c-status" role="status"></div>
     </form>
   </div>
-</div>
+</dialog>
 
 <script>
   /* Web3Forms access key. Paste the key from web3forms.com here and the contact
@@ -537,9 +541,14 @@
     }catch(_){ return hp ? 'hold' : 'send'; }
     finally{ if(t) clearTimeout(t); }
   }
-  function openContact(){if(!CONTACT_OPENED)CONTACT_OPENED=Date.now();var m=document.getElementById('contactModal');m.hidden=false;document.body.style.overflow='hidden';var n=m.querySelector('input[name=name]');if(n)n.focus();}
-  function closeContact(){document.getElementById('contactModal').hidden=true;document.body.style.overflow='';}
-  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeContact();});
+  var contactDialog = document.getElementById('contactModal');
+  function openContact(){
+    if(!CONTACT_OPENED) CONTACT_OPENED = Date.now();
+    contactDialog.showModal();
+    document.body.style.overflow = 'hidden';
+  }
+  function closeContact(){ contactDialog.close(); }
+  contactDialog.addEventListener('close', function(){ document.body.style.overflow = ''; });
   async function sendContact(e){
     e.preventDefault();
     var f=e.target, btn=f.querySelector('.send'), status=document.getElementById('c-status');
