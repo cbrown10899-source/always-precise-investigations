@@ -34340,7 +34340,10 @@ try {
   await cp.locator('input[name="r_investigation_type"][value="domestic"]').check(); await cp.waitForTimeout(100);
   await next(); await next(); await next();
   await cp.locator('#f_objective').fill('Establish where the subject goes after work.');
-  await next(); await next();
+  await next();
+  await cp.locator('[name="r_start_mode"][value="unknown"]').check();
+  await next();
+  ok('an unknown address can be explicitly flagged for follow-up', await cp.locator('[data-step="terms"]').count() === 1);
   ok('the terms step says the payment options come after signing', await cp.locator('#paylater').count() === 1);
   ok('and shows no payment button before the client has signed', await cp.locator('#payopts').count() === 0);
   await cp.locator('#ack').check();
