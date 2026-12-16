@@ -29523,6 +29523,7 @@ section('Simple View: the intake, end to end');
   const bar = await page.evaluate(() => {
     const b = document.querySelector('.simp-bar');
     if (!b) return null;
+    for (const d of b.querySelectorAll('details')) d.open = true;
     const acts = [...b.querySelectorAll('.simp-acts .uibtn')];
     const rec2 = document.querySelector('.simp-bar ~ dl, .simp-bar + *');
     return {
@@ -30078,8 +30079,10 @@ section('Simple View at 390 and 320');
     await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
     await page.waitForTimeout(500);
     const m = await page.evaluate(() => {
+      // Expand secondary actions before measuring their actual tap targets.
+      document.querySelectorAll('.ib-other').forEach(el => { el.open = true; });
       const small = [...document.querySelectorAll(
-        '.vtog-b, .simp-need .uibtn, .simp-intake .uibtn, .simp-add, .simp-bot')]
+        '.vtog-b, .ib-tools button, .ib-filters button, .ib-other summary, .simp-need .uibtn, .simp-intake .uibtn, .simp-add, .simp-bot')]
         .filter(b => Math.round(b.getBoundingClientRect().height) < 44).length;
       const tog = document.querySelector('.vtog');
       return { small, overflow: document.documentElement.scrollWidth
@@ -30103,6 +30106,48 @@ section('Simple View at 390 and 320');
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.close();
   }
+}
+
+section('Simple inbox on a phone');
+{
+  await post('/ingest', { case_no: 'API-IB-2026', service: 'Surveillance',
+    client_name: 'River Inbox', client_phone: '4345550190', client_email: 'river@example.test',
+    subject_name: 'Unique Finder', objective: 'Confirm location', client_address: '11 Sample St' },
+    { 'X-Ingest-Key': 'e2e-ingest-key' });
+  const page = await newPage();
+  await signIn(page, 'trever', 'AdminPassword1x');
+  await simpleOnFor(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const home = () => page.locator('.mnav button', { hasText: 'Home' }).first().click();
+  const read = () => page.locator('[data-act="simpleOpen"][data-case="API-IB-2026"]').click();
+  await page.locator('[data-act="inboxRead"]').click();
+  await page.locator('#ib_query').fill('Unique Finder');
+  ok('Subject search narrows the inbox to one client', await page.locator('.simp-need').count() === 1);
+  await read();
+  await page.locator('.ib-reader').waitFor();
+  ok('A mailing address is never substituted for the missing starting address',
+    /Confirm the starting address/.test(await page.locator('.ib-place').innerText()));
+  ok('No office entry or signed contract implied on a new intake',
+     !await page.locator('.ib-reader [data-act="retQuick"]').isVisible()
+     && !await page.locator('[data-act="inboxSigned"]').count());
+  await page.locator('[data-act="inboxPay"]').click();
+  await page.locator('#po_phone').waitFor();
+  ok('Payment options carry the right phone and no assumed retainer',
+     await page.locator('#po_phone').inputValue() === '4345550190' && !await page.locator('#po_inclret').isChecked());
+  await home(); await read();
+  await page.locator('[data-act="inboxForm"]').click();
+  ok('Contract setup carries contact details and explains the new case number',
+    await page.locator('#ci_name').inputValue() === 'River Inbox'
+    && await page.locator('#ci_email').inputValue() === 'river@example.test'
+    && /new case number/.test(await page.locator('#ci-form').innerText()));
+  await page.locator('[data-act="ciCancel"]').click();
+  await home(); await read();
+  await page.locator('.ib-reader [data-act="leadSheet"]').click();
+  await page.locator('[data-act="ciFromWiz"]').click();
+  ok('Rate sheet to contract leaves the case screen with the right client',
+    await page.locator('#ci_name').inputValue() === 'River Inbox');
+  await page.evaluate(async () => { await setViewMode('full'); });
+  await page.close();
 }
 
 section('The view preference is this login\'s own');
@@ -34005,6 +34050,53 @@ try {
   await ctx.close();
 } catch (e) { ok('the section ran to its end without throwing', false, e && e.message); }
 
+section('Signed contracts: download a new return without office data entry');
+{
+  const page = await newPage();
+  await signIn(page, 'trever', 'AdminPassword1x');
+  await goHome(page);
+  await page.evaluate(async () => { await setViewMode('simple'); });
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-signed="1"]').click();
+    const row = page.locator('.ib-return .ci-row', { hasText: 'Morgan A.' }).first();
+    await row.waitFor({ timeout: 8000 });
+    ok('Only submitted or reviewed contracts with a saved return appear', await page.evaluate(() =>
+      [...document.querySelectorAll('.ib-return .ci-row')].every(el => {
+        const l = CI.links.find(x => x.id === el.dataset.id);
+        return l && ['submitted','reviewed'].includes(l.status) && l.signed_at && l.submission_exists;
+      })));
+    for (const width of [320, 390, 1200]) {
+      await page.setViewportSize({ width, height: 844 });
+      ok(width + ': signed returns fit and the download is easy to tap',
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+          document.querySelector('.ib-return [data-act="ciPdf"]').offsetHeight >= 44));
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }),
+      row.locator('[data-act="ciPdf"]').click()]);
+    const pdf = fs.readFileSync(await dl.path()).toString('latin1');
+    const contract = await page.evaluate(() => CI_OPEN.data.link);
+    ok('New signed return includes the original location, terms, reference and signature image',
+      contract.status === 'submitted' && pdf.includes(contract.case_no) && pdf.includes('27 Sample Lane, Bedford, VA')
+      && pdf.includes('Non-refundable portion: $2,600') && pdf.lastIndexOf(' Do Q') > pdf.indexOf('(Signed below the retainer'));
+    await page.locator('#ci-detail [data-act="openCaseTab"]').click();
+    await page.locator('.ib-reader').waitFor({ timeout: 8000 });
+    ok('The signed intake leads directly to its PDF and correct starting location',
+      await page.locator('[data-act="inboxSigned"]').isVisible()
+      && /27 Sample Lane/.test(await page.locator('.ib-place').innerText()));
+    if (await page.locator('[data-act="inboxSigned"]').count()) {
+      const [again] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }),
+        page.locator('[data-act="inboxSigned"]').click()]);
+      ok('From the intake, the downloaded return has the same case reference',
+        fs.readFileSync(await again.path()).toString('latin1').includes(contract.case_no));
+    }
+  } finally {
+    await page.evaluate(async () => { await setViewMode('full'); });
+    await page.close();
+  }
+}
+
 section('Client intakes: the office finds the signed intake and downloads its PDF');
 try {
   const page = await newPage();
@@ -34075,6 +34167,23 @@ try {
     await page.waitForTimeout(200);
     ok(`${w}: the Client Intakes list has nothing off the side`, (await ciOver(page)) <= 1);
   }
+  /* Returning a contract is sufficient. The office need not edit or accept
+     a case, enter a payment, or even mark a submission reviewed. */
+  await goHome(page);
+  await page.evaluate(async () => { await setViewMode('simple'); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('[data-signed="1"]').click();
+  await page.locator('.ib-return .ci-row').first().waitFor();
+  await page.locator('#ci_q').fill('Morgan A.');
+  const match = page.locator('.ib-return .ci-row').first();
+  ok('Signed contracts includes reviewed returns by signer name', /Morgan A./.test(await match.innerText()));
+  const [copy] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }),
+    match.locator('[data-act="ciPdf"]').click()]);
+  const pdf = fs.readFileSync(await copy.path()).toString('latin1');
+  ok('Home returns a signed PDF with case details, terms and signature in one action',
+     pdf.startsWith('%PDF-1.4') && pdf.includes('Morgan A.') && pdf.includes('Non-refundable portion: $2,600')
+     && pdf.includes('Weekdays after 6 PM') && pdf.lastIndexOf(' Do Q') > pdf.indexOf('(Signed below the retainer'));
+  await page.evaluate(async () => { await setViewMode('full'); });
   await page.close();
 } catch (e) { ok('the section ran to its end without throwing', false, e && e.message); }
 
@@ -34303,7 +34412,10 @@ try {
   await page.waitForTimeout(150);
   await page.locator('#ci_confirm').check();
   await page.locator('[data-act="ciCreate"]').click();
-  await page.waitForSelector('#ci-sent', { timeout: 5000 });
+  await page.waitForSelector('#ci-sent', { timeout: 5000 }).catch(async err => {
+    const reason = await page.locator('#ci-form .err').allTextContents();
+    throw new Error('Payment options link failed to open. ' + (reason.join(' ') || err.message));
+  });
   PO_LINK = await page.locator('#ci_url').inputValue();
   PO_LINK_ID = await page.evaluate(() => CI_SENT.id);
   ok('the link says Venmo is included with it', /Payment options included with this intake:\s*Venmo/.test(await page.locator('#ci-sent').innerText()));

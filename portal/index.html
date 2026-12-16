@@ -4212,6 +4212,116 @@
      .btn:hover is two parts of specificity and would repaint it navy. */
   .btn.spamchip-on,.btn.spamchip-on:hover{background:var(--gold-bg);color:var(--gold-ink);box-shadow:inset 0 0 0 1px var(--gold-line)}
   .spamtrail{margin:6px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted)}
+  /* The office inbox lives only on Simple home and the admin intake reader. */
+  .ib-home{max-width:1080px;margin:0 auto;color:var(--navy)}
+  .ib-title,.ib-state,.ib-filters,.ib-tools,.ib-search{display:flex;align-items:center;gap:8px}
+  .ib-title{justify-content:space-between;flex-wrap:wrap;gap:0;margin-bottom:10px}
+  .ib-title h2,.ib-brief h2{margin:0;font-size:clamp(1.22rem,4.9vw,1.55rem);letter-spacing:-.025em}
+  .ib-history,.ib-filters button,.ib-tool{cursor:pointer;font:inherit;font-weight:700;min-height:44px;border:0;background:none;color:#186376}
+  .ib-history{font-size:.88rem;padding:0 12px;background:#096672;border-radius:10px;color:white}
+  .ib-return .btn,.ib-optional summary{min-height:46px}
+  .ib-return .ci-row-a .btn{white-space:normal;flex:1 1 160px}
+  .ib-return .ci-row-a .accent,.ib-reader .ib-download{background:#096672;color:white;border:0;font-size:1rem}
+  .ib-return .ci-row{overflow-wrap:anywhere}
+  .ib-return .note{color:#234958;background:#edf7f7;border:0}
+  .ib-return .ci-row-m{margin:6px 0}
+  .ib-return .ci-row-a .accent{min-height:52px}
+  .ib-reader .simp-acts .ib-download{grid-column:1/-1;order:-4;min-height:54px;font-size:1rem}
+  .ib-optional{grid-column:1/-1;width:100%}
+  .ib-optional summary{padding:12px 3px;color:#365575;font-weight:600;cursor:pointer;font-size:.89rem}
+  .ib-optional .uibtn{width:100%}
+  .ib-optional .btn{min-height:44px}
+  .ib-reader .simp-acts .sec[data-act="simpleSig"]{grid-column:1/-1}
+  .ib-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:10px}
+  .ib-tool small{display:block;font-size:.8rem;font-weight:400;line-height:1.35;margin-top:3px}
+  #ib_start{margin-top:16px;scroll-margin-top:80px}
+  #ib_start h2{font-size:1.14rem;margin:0}
+  .ib-tool{flex:1;display:flex;justify-content:center;align-items:center;gap:12px;
+    line-height:1.25;padding:17px 10px;border-radius:13px;color:white;background:#183751;
+    font-size:.97rem;text-align:center;min-width:0}
+  .ib-tools .ib-sheet,.ib-tools .ib-pay,.ib-tools .ib-form{border:1px solid #c9d6e1;color:#142e45;background:#fff}
+  .ib-tools .ib-sheet svg,.ib-tools .ib-pay svg,.ib-tools .ib-form svg{color:#106a77}
+  .ib-tools .ib-tool:not(.ib-read):hover{border-color:#106a77;background:#e9f7f8}
+  .ib-tools .ib-tool:not(.ib-read) small{color:#4b6073}
+  .ib-pay{background:#116974}.ib-form{background:#304d73}
+  .ib-tool svg{flex:none;color:#dff7ff}
+  .ib-tool:hover{filter:brightness(1.14)}
+  .ib-search{margin-top:10px;position:relative}
+  .ib-search svg{position:absolute;left:12px;color:#51657a;pointer-events:none}
+  .ib-search input{padding:11px 10px 11px 42px;border:1px solid #bacad6;border-radius:10px;background:white;
+    color:var(--navy);font-size:16px;min-height:46px;width:100%;min-width:0}
+  .ib-filters{margin:4px 0 12px;gap:15px;flex-wrap:wrap;border-bottom:1px solid #cdd7df}
+  .ib-filters button{border-bottom:3px solid transparent;color:#526479;padding:4px 0 1px;font-size:.85rem}
+  .ib-filters button[aria-pressed=true]{color:#096471;border-color:#137583}
+  .ib-filters span{display:inline-block;font-size:.75rem;font-variant-numeric:tabular-nums;border-radius:8px;padding:2px 5px;background:#e2e9ef}
+  .ib-filters [aria-pressed=true] span{background:#d0eceb}
+  .ib-home .simp-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr));gap:12px}
+  .ib-home .simp-need{min-width:0;margin:0;background:white;display:flex;flex-direction:column;
+    border:1px solid #d6e0e7;box-shadow:0 2px 5px #142e4206;padding:15px;overflow-wrap:anywhere}
+  .ib-home .simp-i-h{justify-content:space-between;margin-bottom:6px}
+  .ib-home .simp-i-h b{font-size:1.06rem}
+  .ib-home .simp-i-f time{display:block;font-size:.78rem;margin-top:3px}
+  .ib-home .simp-i-f{line-height:1.55;color:#4c6074}
+  .ib-state{font-size:.78rem;color:#43586b;flex-wrap:wrap;margin:0 0 13px}
+  .ib-home .simp-need .simp-acts{display:flex;margin-top:auto;gap:8px;align-items:start}
+  .ib-other{flex:0 1 auto}
+  .ib-other summary{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-weight:700;
+    color:#204863;font-size:.84rem;min-height:48px;padding:0 7px;border-radius:9px;background:#edf3f7}
+  .ib-other summary:after{content:"+"}.ib-other[open] summary:after{content:"−"}
+  .ib-other summary::-webkit-details-marker{display:none}
+  .ib-other[open]{flex-basis:100%}
+  .ib-other div{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .ib-home .simp-need .simp-acts .pri{min-height:48px;font-size:.95rem}
+  .ib-home .simp-need .uibtn{padding:8px 6px;font-size:.83rem;line-height:1.3;flex:1 1 75px}
+  .ib-home .simp-need .uibtn.acc{color:#15606c;background:#e6f4f4;border-color:#c0e0e1}
+  .ib-more{margin:10px 0;min-height:44px;width:100%}
+  .ib-brief{margin:0 0 14px;font-size:.94rem;overflow-wrap:anywhere;line-height:1.45}
+  .ib-brief .ib-ref{color:#126677;font-size:.8rem;font-weight:700;letter-spacing:.04em}
+  .ib-brief h2{margin:3px 0}
+  .ib-brief p{margin:8px 0;white-space:pre-wrap}
+  .ib-place{margin-top:12px;padding:10px 12px;border-radius:9px;background:#e6f4f4;color:#145663;font-size:.88rem}
+  .ib-check{background:#fff4da;color:#684604}
+  .ib-reader .simp-bar{padding:0;background:none;border:0}
+  .ib-reader .simp-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ib-reader .simp-acts .uibtn{font-size:.86rem;line-height:1.25;padding:9px 6px}
+  .ib-reader .simp-acts .ib-tool{flex-direction:row;gap:8px;font-size:.98rem;padding:10px 14px;min-height:52px;grid-column:1/-1;justify-content:flex-start;text-align:left}
+  .ib-reader .simp-acts .ib-tool small{font-size:.81rem;margin:2px 0 0}
+  .ib-reader .simp-acts .uibtn[data-act="leadSheet"]{display:flex;gap:8px;justify-content:flex-start;align-items:center;font-size:.98rem;min-height:54px;padding:10px 14px;border-radius:13px}
+  .ib-reader .simp-acts .uibtn svg{width:19px}
+  .ib-reader .ib-tool svg{width:19px}
+  .ib-reader .simp-acts [data-act="leadSheet"]{color:white;background:#183751;order:-3;grid-column:1/-1}
+  .ib-reader .simp-acts .ib-tool{order:-2}
+  body.ib-writing .ceo-fab,body.ib-writing .asst-pill{display:none!important}
+  .ib-writing .ci-form{max-width:780px;margin-inline:auto}
+  .ib-limit{font-size:.88rem;color:#465d70}
+  .ib-limit button{min-height:44px}
+  .ib-reader .simp-acts .acc{background:white;color:#165365;border:1px solid #a3c7cd}
+  .ib-reader .simp-acts > :only-child{grid-column:1/-1}
+  .ib-reader .detail dd,.ib-reader .isum-v{overflow-wrap:anywhere}
+  .ib-reader{margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:16px}
+  .ib-help{background:#eaf5f6;border-left:3px solid #297888;font-size:.9rem;padding:12px;line-height:1.45;margin:10px 0 16px}
+  .ib-help p{margin:0}.ib-help p+p{margin-top:8px}
+  @media(max-width:1180px){
+    .ib-home .ib-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  }
+  @media(max-width:600px){
+    .ib-home .ib-tool{font-size:.94rem;flex-direction:column;gap:5px;padding:10px 3px}
+    .ib-home .ib-tool small{font-size:.78rem}
+    .ib-filters{justify-content:space-between;gap:2px}
+    .ib-filters button{font-size:.8rem}
+    .ib-home .simp-need{padding:13px}
+    .ib-search input{font-size:16px}
+    .casepage .card:has(.ib-reader) > .dlg{padding:0}
+    .ib-reader .detail{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);gap:9px;font-size:.9rem}
+    .ib-reader .detail dt,.ib-reader .detail dd{margin:0;min-width:0;overflow-wrap:anywhere}
+    .ib-reader .detail dt{font-size:.81rem}
+  }
+  @media(max-width:365px){
+    .ib-title h2{font-size:1.1rem}.ib-history,.ib-filters button{font-size:.74rem}
+    .ib-home .simp-need .uibtn{font-size:.78rem;padding:7px 3px}
+    .ib-home .ib-tool{font-size:.85rem}
+    .ib-other summary{font-size:.78rem}
+  }
 </style>
 </head>
 <body>
@@ -5071,7 +5181,7 @@ function shell(inner){
     viewToggleHtml()}${
     homeBackHtml()}${simpleHome ? "" : `${
     greetHtml()}${signedIntakeHtml()}${quickToolsHtml()}${
-    summaryCards()}`}${inner}${
+    summaryCards()}`}${inner}${simpleOn() && TAB === "cintakes" ? simpleBotsHtml() : ""}${
     SHEET_WIZ ? sheetWizardHtml() : ""}${PAY_SEND ? paySendHtml() : ""}${
     INTAKE_SEND ? preIntakeHtml() : ""}${asstPillHtml()}${asstHtml()}${
     ceoFabHtml()}${ceoPanelHtml()}${mnavHtml()}`;
@@ -6999,6 +7109,7 @@ let VIEW_MSG = "";
    reverted on the next reload is worse than one that refuses out loud. */
 async function setViewMode(mode){
   if(!VIEW_MODES.includes(mode) || viewMode() === mode) return;
+  if(mode === "full" && CI_FILTER === "returned"){ CI_FILTER = "all"; CI_Q = ""; }
   const prev = PREFS.view;
   PREFS.view = mode; VIEW_MSG = ""; paint();
   try{
@@ -8182,7 +8293,7 @@ function simpleState(c){
   if(simpleAwaiting(c)){
     /* SIGNED OUTRANKS EVERYTHING ELSE ON AN UNDECIDED INTAKE: the client has
        done their part and the only thing left is the office's decision. */
-    if(c.signed) return ["Ready to Create Case", "ok"];
+    if(c.signed) return [claim ? "Ready to Create Case" : "Received", "ok"];
     if(Number(c.send_count) > 0) return ["Waiting for Client Acceptance", "info"];
     if(c.lead_status === "intake_received") return [simplePendingWord(c), "warn"];
     /* NOTHING HAS GONE OUT YET. Which of the two words is true depends on
@@ -8196,35 +8307,7 @@ function simpleState(c){
   return null;    // nothing to say is not a state — it is silence
 }
 
-/* ── ONE WRITER FOR BOTH LISTS (owner, 2026-09-21 cleanup §1/§5) ──────────
-   Measured before this existed: four intakes on the desk, four rows in NEEDS
-   ACTION and the SAME four cards in NEW INTAKES — **100% duplication at 390
-   and at 320**. Every awaiting intake earns a state, so the second list could
-   only ever repeat the first.
-
-   The lists are derived together now and NEEDS ACTION WINS: `fresh` is what
-   is left over, which with today's derivation is normally nothing, and the
-   section then draws nothing rather than repeating a card. Subtracting
-   against the FULL needs set rather than the capped slice is the half that is
-   easy to get wrong — an intake past the cap reappearing below would be the
-   duplication coming back by a side door. */
 const SIMPLE_ACTION_CAP = 8;
-function simpleLists(){
-  const needs = [], fresh = [], claimed = new Set();
-  for(const c of CASES){
-    if(c.archived_at || c.deleted_at) continue;
-    if(["closed", "complete", "cancelled"].includes(c.stage || c.status)) continue;
-    const st = simpleState(c);
-    if(st){ needs.push([c, st]); claimed.add(c.case_no); }
-  }
-  for(const c of CASES){
-    if(c.archived_at || c.deleted_at || claimed.has(c.case_no)) continue;
-    if(!simpleAwaiting(c)) continue;
-    if(["declined", "closed_lead"].includes(c.lead_status || "")) continue;
-    fresh.push(c);
-  }
-  return { needs, fresh };
-}
 
 /* WHAT THIS INTAKE CAN ACTUALLY DO, FROM WHAT IS STORED (§2's "only show
    actions that are actually valid"). Every one is an EXISTING control — same
@@ -8238,7 +8321,7 @@ function simpleLists(){
    and that is the case's own Record Payment form. */
 function simpleActions(c){
   const out = [`<button class="uibtn pri" data-act="simpleOpen"
-    data-case="${esc(c.case_no)}">Open intake</button>`];
+    data-case="${esc(c.case_no)}">Read intake &rarr;</button>`];
   if(simpleAwaiting(c)){
     out.push(`<button class="uibtn sec" data-act="leadSheet" data-case="${esc(c.case_no)}"
       data-kind="${esc(c.kind || "")}">Send rate sheet</button>`);
@@ -8253,7 +8336,8 @@ function simpleActions(c){
         : agreedRow(c) ? "Record payment" : "Record retainer"}</button>`);
     }
   }
-  return out.join("");
+  return `${out.shift()}<details class="ib-other"${flatRow(c) || agreedRow(c) ? " open" : ""}><summary>More actions</summary>
+    <div>${out.join("")}</div></details>`;
 }
 
 /* THE FACTS §2 NAMES, and only the ones this row actually carries. A blank
@@ -8264,51 +8348,13 @@ function simpleFacts(c){
   return [
     c.service ? esc(c.service) : "",
     c.subject_name ? `${claim ? "Claimant" : "Subject"}: ${esc(c.subject_name)}` : "",
-    `Received ${when(c.created_at)}`,
-  ].filter(Boolean).join(" &middot; ");
+  ].filter(Boolean).join(" &middot; ") + `<time>Received ${esc(when(c.created_at))}</time>`;
 }
 
 /* THE CLIENT TYPE, as a chip, from the record's own category facts. */
 function simpleKindChip(c){
   return `<span class="tag ${c.legal ? "legaltag" : c.kind === "claims" ? "claims" : "consumer"}">${
     c.legal ? "Legal" : c.kind === "claims" ? "Insurance" : "Private"}</span>`;
-}
-
-/* NEEDS ACTION — compact, capped, and honest about a failed read.
-
-   `CASES_OK` is the flag that keeps the three states apart, and it matters
-   most here for the same reason it matters on the signed-intake card: a strip
-   whose job is "what needs doing" must never quietly say nothing does about a
-   list it could not read. */
-function simpleNeedsHtml(lists){
-  if(!CASES_OK){
-    return `<div class="card simp-card"><div class="bar"><h2 class="simp-h">Needs action</h2></div>
-      <div class="err">The case list did not load, so this is unknown &mdash; not empty.
-        <button class="btn sm ghost" data-act="reload" style="margin-left:8px">Try again</button></div></div>`;
-  }
-  const rows = lists.needs;
-  return `<div class="card simp-card">
-    <div class="bar"><h2 class="simp-h">Needs action</h2>
-      <span class="count">${rows.length ? `${rows.length} waiting` : "Nothing waiting"}</span></div>
-    ${rows.length ? `<div class="simp-rows">${rows.slice(0, SIMPLE_ACTION_CAP).map(([c, [label, tone]]) => `
-      <div class="simp-need">
-        <div class="simp-i-h"><b>${esc(simpleWho(c))}</b>
-          ${simpleKindChip(c)}
-          <span class="tag ${tone}">${esc(label)}</span>
-          ${/* SIGNED IS A FACT THE RECORD COMPUTES, and it is the one that
-               decides whether this is ready to read — so it sits with the
-               category rather than under a control, exactly as the Intakes
-               desk already draws it. */""}
-          ${c.signed ? `<span class="tag ok">Signed &#10003;</span>`
-            : `<span class="tag">Not signed</span>`}</div>
-        <div class="simp-i-f">${simpleFacts(c)}</div>
-        <div class="simp-acts">${simpleActions(c)}</div>
-      </div>`).join("")}</div>
-      ${rows.length > SIMPLE_ACTION_CAP ? `<div class="simp-more">and ${
-        rows.length - SIMPLE_ACTION_CAP} more &mdash;
-        <button class="linklike" data-act="tab" data-tab="leads">the full Intakes desk</button></div>` : ""}`
-      : `<div class="empty">Nothing is waiting on you. New submissions land here the moment they arrive.</div>`}
-  </div>`;
 }
 
 /* WHO THIS IS ABOUT, in the card's own headline position — the Intakes desk's
@@ -8318,30 +8364,114 @@ const simpleWho = c => c.legal ? (c.legal_firm || c.client_name || c.case_no)
   : c.kind === "claims" ? (c.carrier || c.client_name || c.case_no)
   : (c.client_name || c.case_no);
 
-/* NEW INTAKES — WHAT NEEDS ACTION DID NOT ALREADY CLAIM (§1/§5).
-
-   THE SECTION DISAPPEARS RATHER THAN REPEATING. With today's derivation every
-   awaiting intake earns a state, so this is normally empty and draws nothing
-   at all — not an empty card, not a heading over a blank space. §5 allows
-   exactly that, and a section whose only possible content is a second copy of
-   the card above it is worse than no section. It returns when something genuinely
-   sits outside the action list. */
-function simpleIntakesHtml(lists){
-  if(!CASES_OK) return "";
-  const fresh = lists.fresh;
-  if(!fresh.length) return "";
-  return `<div class="card simp-card">
-    <div class="bar"><h2 class="simp-h">New intakes</h2>
-      <span class="count">${fresh.length} awaiting a decision</span></div>
-    <div class="simp-list">${fresh.map(c => `
-      <div class="simp-intake">
-        <div class="simp-i-h"><b>${esc(simpleWho(c))}</b>
-          ${simpleKindChip(c)}
-          ${c.signed ? `<span class="tag ok">Signed &#10003;</span>` : ""}</div>
+/* Simple home uses the same list, send wizards and authorization checks as
+   the rest of the office. No second copies of submissions or payment state. */
+const inbox = { q:"", filter:"all", limit:SIMPLE_ACTION_CAP };
+function resetInbox(){
+  Object.assign(inbox, { q:"", filter:"all", limit:SIMPLE_ACTION_CAP });
+}
+function inboxIcon(id){
+  const paths = {
+    read:"M3 4h18v16H3z M3 13h5l2 3h4l2-3h5 M7 8h10",
+    sheet:"M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h6",
+    pay:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M2 10h20 M6 15h4",
+    form:"M13 4H4v17h16v-9 M9 15l1-4 9-9 3 3-9 9-4 1Z M16 5l3 3",
+    search:"M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6"
+  };
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${paths[id]}"/></svg>`;
+}
+function inboxPrivate(s,c){
+  return !!(s && c && s.kind !== "claims" && c.kind !== "claims" && !s.legal && !c.legal &&
+    !WS.legal_badge && s.payload?.assignment !== "legal");
+}
+function inboxTools(s, returned = false){
+  const atCase = !!s;
+  const tool = (icon, label, action, hint, extra = "") => `<button type="button" class="ib-tool ib-${icon}" data-act="${action}" ${extra}>
+    ${inboxIcon(icon)}<span>${label}<small>${hint}</small></span></button>`;
+  const ref = atCase ? `data-case="${esc(WS_CASE)}"` : "";
+  const client = atCase && CASES.find(c => c.case_no === WS_CASE);
+  const priv = !s || inboxPrivate(s, client);
+  const pair = priv ? tool("pay",atCase ? "Send payment options" : "Payment options",atCase ? "inboxPay" : "poNew","Cash App or Venmo",ref)
+    + (returned ? "" : tool("form","Fillable contract",atCase ? "inboxForm" : "ciNew","Send for signature",ref)) : "";
+  return atCase ? pair : `<div class="ib-tools" role="group" aria-label="Client tools">
+    ${tool("read","Read intakes","inboxRead","Start with a client")}
+    ${tool("sheet","Send rate sheet","sheetQuick","Preview prices")}${pair}</div>`;
+}
+function inboxHomeHtml(){
+  return `<section class="ib-home" aria-label="Intake inbox">
+    <div class="ib-title"><h2>Client tools</h2>
+      <button class="ib-history" data-act="tab" data-tab="cintakes" data-signed="1">Signed contracts &rsaquo;</button></div>
+    ${inboxTools()}
+    <div id="ib_start" tabindex="-1"><h2>Intake inbox</h2></div>
+    <div class="ib-search">${inboxIcon("search")}
+      <input id="ib_query" type="search" autocomplete="off" data-act-input="inboxFind" aria-label="Find an intake by client, subject or case number" placeholder="Client, subject or case number" value="${esc(inbox.q)}"></div>
+    <div id="ib_results">${inboxResults()}</div>
+  </section>`;
+}
+function inboxResults(){
+  if(!CASES_OK) return `<div class="card simp-card"><div class="err">Intakes could not be loaded.
+    <button class="btn ghost" data-act="reload">Try again</button></div></div>`;
+  const active = CASES.filter(c => !c.archived_at && !c.deleted_at &&
+    !["declined","closed_lead"].includes(c.lead_status) &&
+    !["closed","complete","cancelled"].includes(c.stage || c.status));
+  const q = inbox.q.trim().toLowerCase();
+  const pool = q ? active.filter(c => [simpleWho(c), c.case_no, c.client_name, c.subject_name]
+    .some(v => String(v || "").toLowerCase().includes(q))) : active;
+  const sets = { needs:pool.filter(simpleState), all:pool, signed:pool.filter(c => c.signed) };
+  const rows = sets[inbox.filter];
+  const filter = (key, label) => `<button data-act="inboxFilter" data-filter="${key}" aria-pressed="${inbox.filter === key}">${label} <span>${sets[key].length}</span></button>`;
+  return `<div class="ib-filters" role="group" aria-label="Filter active intakes">
+    ${filter("needs","Needs action")}${filter("all","All active")}${filter("signed","Signed intake")}</div>
+    <div class="simp-card">
+    <span class="vh" role="status">${rows.length} matching intakes</span>
+    ${TOTAL > CASES.length ? `<div class="ib-limit">Showing the latest ${CASES.length} records.
+      <button class="linklike" data-act="tab" data-tab="search">Search older records</button></div>` : ""}
+    ${rows.length ? `<div class="simp-rows">${rows.slice(0, inbox.limit).map(c => {
+      const [label,tone] = simpleState(c) || ["Accepted","ok"];
+      return `<article class="simp-need">
+        <div class="simp-i-h"><b>${esc(simpleWho(c))}</b>${simpleKindChip(c)}</div>
         <div class="simp-i-f">${simpleFacts(c)}</div>
+        <div class="ib-state"><span class="tag ${tone}">${esc(label)}</span>
+          <span>${c.signed ? "Signed intake" : "Not signed"}</span></div>
         <div class="simp-acts">${simpleActions(c)}</div>
-      </div>`).join("")}</div>
+      </article>`;
+    }).join("")}</div>` : `<p class="card empty">${q ? "No matches in this filter." :
+      inbox.filter === "needs" ? "You’re caught up. New intakes will appear here." :
+      inbox.filter === "signed" ? "No signed intakes among active cases." : "No active intakes."}</p>`}
+    ${rows.length > inbox.limit ? `<button class="btn ghost ib-more" data-act="inboxMore">Show more (${rows.length-inbox.limit} remaining)</button>` : ""}
+    </div>`;
+}
+function inboxBrief(s){
+  const p = s.payload || {}, f = p.client_intake || {};
+  const place = f.start_mode === "address" && f.start_location ? f.start_location : "";
+  const watch = f.start_mode === "unknown" || /surveillance|spouse|relationship|infidelity|domestic/i.test([p.service,s.service,f.investigation_type].join(" "));
+  const ask = !place && watch && f.start_mode !== "none" && s.kind !== "claims" && !s.legal && !WS.legal_badge;
+  return `<div class="ib-brief">
+    <div class="ib-ref">${esc(WS_CASE)} &middot; ${esc(p.service || s.service || "Intake")}</div>
+    <h2>${esc(p.client_name || s.client_name || simpleWho(s) || "Client intake")}</h2>
+    ${p.subject_name ? `<div>${s.kind==="claims" ? "Claimant" : "Subject"} &middot; ${esc(p.subject_name)}</div>` : ""}
+    ${p.objective ? `<p>${esc(p.objective)}</p>` : ""}
+    ${place ? `<div class="ib-place"><b>Starting location</b> &middot; ${esc(place)}</div>` :
+      ask ? '<div class="ib-place ib-check"><b>Confirm the starting address</b> before scheduling. The client address is separate.</div>' : ""}
   </div>`;
+}
+function inboxPrepare(kind, caseNo){
+  if(!simpleBarShown() || VIEW !== "case" || WS_CASE !== caseNo || CI_BUSY) return;
+  const s = WS.submission, c = CASES.find(r => r.case_no === caseNo);
+  if(!inboxPrivate(s,c)) return;
+  const p = s.payload || {};
+  const name = p.client_name || c.client_name || "", phone = p.client_phone || c.client_phone || "";
+  if(kind === "inboxForm" && CI_FORM && !confirm("Replace the unfinished contract form? Any unsaved changes will be lost.")) return;
+  VIEW = "list"; TAB = "cintakes"; navClose();
+  if(kind === "inboxForm"){
+    ciNewForm(null);
+    Object.assign(CI_FORM, {client_name:name, client_phone:phone, client_email:p.client_email || c.client_email || ""});
+    paint(); loadCI();
+  }else{
+    poNew("", {name, phone});
+    if(CI.state !== "ok") loadCI();
+  }
+  window.scrollTo(0,0);
 }
 
 /* §6 — "+ Intake a client" STAYS, AND STOPS COMPETING. It used to sit in the
@@ -8369,10 +8499,7 @@ function simpleBotsHtml(){
 }
 
 function simpleHomeHtml(){
-  /* ONE DERIVATION, READ TWICE. Computing the lists in each renderer is how
-     the two would disagree about what the other had already shown. */
-  const lists = CASES_OK ? simpleLists() : { needs: [], fresh: [] };
-  return `${simpleNeedsHtml(lists)}${simpleIntakesHtml(lists)}${simpleAddHtml()}${simpleBotsHtml()}`;
+  return inboxHomeHtml() + simpleAddHtml() + simpleBotsHtml();
 }
 
 /* THE TOGGLE (§1). Two real buttons rather than a checkbox, because the two
@@ -23871,7 +23998,7 @@ function vqHtml(){
    Dialogs are untouched and stay untouched — `ls_to` and `pi_to` focus after
    the user has explicitly opened that form, which the owner's rule allows by
    name. */
-const FOCUS_KEEP = ["q", "prof_q", "nl_pick", "gsearch", "am_q", "inv_q", "asst_in", "bs_owner_record_email", "ci_q", "po_ret", "po_phone"];
+const FOCUS_KEEP = ["wiz_cname","wiz_cphone","wiz_to","wiz_note","wiz_case","ib_query", "q", "prof_q", "nl_pick", "gsearch", "am_q", "inv_q", "asst_in", "bs_owner_record_email", "ci_q", "po_ret", "po_phone"];
 let INV_Q_TIMER = null;   // the invoice search's debounce, the srchSoon shape
 let FOCUS_WAS = null;
 function focusCapture(){
@@ -24100,6 +24227,7 @@ function paint(){
      rail is behind the burger. */
   document.body.classList.toggle("simplehome",
     simpleOn() && TAB === "dashboard" && VIEW !== "case");
+  document.body.classList.toggle("ib-writing", simpleOn() && TAB === "cintakes" && VIEW !== "case");
   const rswLock = !!SHEET_WIZ;
   document.documentElement.classList.toggle("rswlock", rswLock);
   document.body.classList.toggle("rswlock", rswLock);
@@ -24137,7 +24265,7 @@ function paint(){
            whichever tab is current, so arriving from Intakes already returned
            to Intakes — the label was the only thing that lied. */""}
       <div class="pagebar"><button class="btn sm ghost close" data-act="backToCases">&larr; Back to ${
-        TAB === "leads" ? "Intakes" : TAB === "completed" ? "Completed" : "Cases"}</button></div>
+        TAB === "dashboard" && simpleOn() ? "Intake inbox" : TAB === "leads" ? "Intakes" : TAB === "completed" ? "Completed" : "Cases"}</button></div>
       <div class="card"><div class="dlg" id="dlgBody">${caseBodyHtml()}</div></div>
     </div>${/* THE SEND WIZARD HAS TO RENDER HERE TOO (owner §21, 2026-09-21).
 
@@ -24477,7 +24605,7 @@ function sessionForget(){
   /* MY PORTAL IS THE SIGNED-IN USER'S OWN — the previous account's layout,
      hides and metrics leave with their session, or the next person to sign in
      on this machine briefly wears someone else's portal. */
-  PREFS = {}; PREFS_STORED = true;
+  resetInbox(); CI_FILTER = "all"; CI_Q = ""; PREFS = {}; PREFS_STORED = true;
   asstReset();
   ceoReset();
   NL = null; LEAD_SEND = null; LEAD_MSG = ""; PAY_SEND = null;
@@ -29341,7 +29469,9 @@ function caseBodyHtml(){
   const primary = wsPrimary();
   const more = wsMore();
   const inMore = more.some(t => t[0] === WS_TAB);
+  const reading = simpleBarShown();
   return `
+    ${reading ? `<div class="wspanel ib-reader">${panel}</div>` : ""}
     ${caseHeader(s, a, admin)}
     ${caseActionsHtml()}
     <div class="wstabs wsnav">${primary.map(([k, lbl]) =>
@@ -29361,7 +29491,7 @@ function caseBodyHtml(){
         `<button role="menuitem" class="more-primary${WS_TAB === k ? " on" : ""}" data-act="wsTab" data-tab="${k}">${esc(lbl)}</button>`).join("")
       }${more.map(([k, lbl]) =>
       `<button role="menuitem" class="${WS_TAB === k ? "on" : ""}" data-act="wsTab" data-tab="${k}">${esc(lbl)}</button>`).join("")}</div>` : ""}
-    <div class="wspanel">${panel}</div>
+    ${reading ? "" : `<div class="wspanel">${panel}</div>`}
     ${/* The Add Activity sheet is `position:fixed; inset:0` — an overlay over
          the whole page, not a part of the Activity panel it used to be
          rendered inside. It lives here so the action row's + Add activity
@@ -31906,6 +32036,7 @@ const CI_STATUS = {
 const CI_FILTERS = [["all", "All"], ["draft", "Drafts"], ["sent", "Sent"], ["viewed", "Viewed"],
   ["submitted", "Submitted"], ["reviewed", "Reviewed"], ["closed", "Expired / revoked"]];
 const ciInFilter = (l, f) => f === "all" ? true
+  : f === "returned" ? ["submitted","reviewed"].includes(l.status) && !!l.case_no && !!l.signed_at && l.submission_exists === true
   : f === "sent" ? ["ready", "sent"].includes(l.status)
   : f === "closed" ? ["expired", "revoked"].includes(l.status) : l.status === f;
 
@@ -31969,7 +32100,7 @@ function ciSmsHref(phone, message){
 
 async function loadCI(){
   if(!ME || ME.role !== "admin") return;
-  if(CI.state === "never") CI.state = "loading";
+  if(CI.state === "never" || CI_FILTER === "returned") CI.state = "loading";
   try{
     const d = await api("/client-intakes");
     CI = { state: "ok", links: d.links || [], options: d.options || null, err: "" };
@@ -31981,6 +32112,7 @@ async function loadCI(){
 }
 
 function ciNewForm(src){
+  if(CI_FILTER === "returned"){ CI_FILTER = "all"; CI_Q = ""; }
   CI_FORM = src ? { id: src.id, client_name: src.client_name, client_phone: src.client_phone,
       client_email: src.client_email || "", choice: src.retainer_choice || "",
       custom: src.retainer_choice === "custom" ? (src.retainer_cents / 100).toFixed(2) : "",
@@ -32002,11 +32134,13 @@ function ciNewForm(src){
    nothing paid (a payment is recorded on the case, by a person, once it has
    arrived); and it quotes no figure of its own — with a prepared intake the
    retainer is that intake's agreed one, composed by the Worker. */
-function poNew(linkId){
+function poNew(linkId, contact){
   CI_PREVIEW = null; CI_MSG = ""; CI_ERR = "";
   PO = { linkId: linkId || "", fixed: Boolean(linkId), name: "", phone: "", choice: "both",
     inclRet: true, retainer: "", msg: "", state: "idle", err: "", note: "", src: null, seq: 0 };
   const l = linkId ? ciLinkById(linkId) : null;
+  if(simpleOn() && !linkId) PO.inclRet = false;
+  if(contact){ Object.assign(PO, {name:contact.name, phone:contact.phone, fixed:true, inclRet:false}); }
   if(l){ PO.name = l.client_name || ""; PO.phone = l.client_phone || ""; }
   poCompose();
 }
@@ -32021,18 +32155,18 @@ function poLinks(){
 }
 async function poCompose(){
   if(!PO) return;
-  const seq = ++PO.seq;
+  const draft = PO, seq = ++PO.seq;
   PO.state = "loading"; PO.err = "";
   paint();
   try{
     const d = await api("/payment-options/message", { method: "POST", body: {
       methods: PO.choice, include_retainer: PO.inclRet === true,
       link_id: PO.linkId || undefined, retainer: PO.linkId ? undefined : PO.retainer } });
-    if(!PO || PO.seq !== seq) return;
+    if(PO !== draft || PO.seq !== seq) return;
     PO.msg = d.message; PO.src = d.retainer_source; PO.state = "ok";
     if(PO.linkId){ if(!PO.phone) PO.phone = d.client_phone || ""; if(!PO.name) PO.name = d.client_name || ""; }
   }catch(e){
-    if(!PO || PO.seq !== seq) return;
+    if(PO !== draft || PO.seq !== seq) return;
     PO.state = "failed"; PO.msg = ""; PO.err = e.message;
   }
   paint();
@@ -32067,9 +32201,8 @@ function poHtml(){
   const ready = poReady();
   return `<div class="card ci-form po" id="po">
     <h2 style="margin:0 0 4px">Send payment options${o.name ? ` to ${esc(o.name)}` : ""}</h2>
-    <p class="note" style="margin-top:0">Text the firm's Cash App and Venmo details to a client. Nothing is charged,
-      and nothing is marked paid &mdash; record a payment on the case once it has actually been received.</p>
-    ${o.fixed ? "" : `<label class="f"><span>Prepared client intake <span class="optn">(optional)</span></span>
+    <p class="ib-help">Review the message here, then tap Send in your phone’s Messages app. Nothing is charged and nothing is marked paid.</p>
+    ${o.fixed ? "" : `<label class="f"><span>Use a saved contract <span class="optn">(optional)</span></span>
       <select id="po_link" data-act-change="poLink">
         <option value="">None &mdash; enter the details here</option>
         ${links.map(l => `<option value="${esc(l.id)}" ${o.linkId === l.id ? "selected" : ""}>${esc(l.client_name)} &mdash; ${esc(l.retainer)}</option>`).join("")}
@@ -32124,7 +32257,7 @@ function ciFromWizard(){
   CI_FORM.nr = w.nonRef || "";
   CI_FORM.min_hours = w.minHours || "";
   CI_FORM.fromSheet = true;
-  SHEET_WIZ = null;
+  SHEET_WIZ = null; VIEW = "list";
   TAB = "cintakes"; navClose(); paint(); loadCI();
   const fm = $("ci-form"); if(fm) fm.scrollIntoView({ block: "start" });
 }
@@ -32177,7 +32310,10 @@ function ciFormHtml(){
     <span>${label}</span></label>`;
   return `<div class="card ci-form" id="ci-form">
     <h2 style="margin:0 0 4px">${f.id ? "Contract Send &middot; Draft" : "Contract Send"}</h2>
-    <p class="note" style="margin-top:0">One secure link includes the private rate sheet, full intake and signature. You set the amounts and daily minimum. The client can read them only. Payments received and balances stay with the office.</p>
+    ${simpleOn() ? `<div class="ib-help">
+      <p><b>Set the terms, then send the secure link.</b> The client fills in the case details and signs. Get the complete PDF under <b>Signed contracts</b> in Simple view.</p>
+      <p>Submitting this link creates a <b>new case number</b>, even for an existing client. Sending a downloaded blank PDF won’t return it to the portal.</p>
+    </div>` : `<p class="note" style="margin-top:0">One secure link includes the private rate sheet, full intake and signature. You set the amounts and daily minimum. The client can read them only. Payments received and balances stay with the office.</p>`}
     ${f.fromSheet ? `<p class="hint ci-fromsheet">Carried over from the rate sheet: the client's details and the
       retainer. Check them, enter the non-refundable amount if it is blank, and confirm.</p>` : ""}
     <label class="f"><span>Client name</span><input id="ci_name" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_name)}"></label>
@@ -32212,7 +32348,7 @@ function ciFormHtml(){
     ${f.err ? `<div class="err" role="alert">${esc(f.err)}</div>` : ""}
     <div class="ci-acts">
       <button class="btn accent" data-act="ciCreate" ${CI_BUSY ? "disabled" : ""}>Create Secure Client Link</button>
-      <button class="btn ghost" data-act="ciPreview">Preview Client Form</button>
+      <button class="btn ghost" data-act="ciPreview">Preview Client Form${simpleOn() ? " &amp; PDF" : ""}</button>
       <button class="btn ghost" data-act="ciDraft" ${CI_BUSY ? "disabled" : ""}>Save Draft</button>
       <button class="btn ghost" data-act="ciCancel">Cancel</button>
     </div>
@@ -32278,6 +32414,7 @@ function ciSentHtml(){
       <b>${esc(ciPayWords(l.payment_methods))}</b>. The client sees them after submitting.</p>` : ""}
     <label class="f"><span>Secure client link</span><input id="ci_url" readonly value="${esc(l.url || "")}"></label>
     ${l.url ? ciShareHtml(l, true) : ""}
+    ${simpleOn() ? '<div class="ib-help">After the client signs, go to <b>Home &rarr; Signed contracts</b> to download the PDF with their answers.</div>' : ""}
     <p class="note">${l.client_phone ? "Text Client opens your phone's messages with the number and the message filled in &mdash; you press send there. The portal records that the composer was opened, not that the text arrived. " : ""}${l.client_email ? "Email Client sends the secure link to the email address provided. " : ""}The link works for ${esc(String((CI.options || {}).link_days || 30))} days and can be revoked at any time.</p>
     ${CI_MSG ? `<div class="note" role="status">${esc(CI_MSG)}</div>` : ""}
     ${CI_ERR ? `<div class="err" role="alert">${esc(CI_ERR)}</div>` : ""}
@@ -32312,6 +32449,32 @@ function ciRowHtml(l){
     </div></li>`;
 }
 
+/* A signature in the lead inbox may predate the terms. Only completed
+   contract links belong in the signed folder. */
+function signedContractsHtml(){
+  const q = CI_Q.trim().toLowerCase();
+  const rows = CI.links.filter(l => ciInFilter(l,"returned")).filter(l =>
+    !q || [l.client_name, l.signed_name, l.case_no].some(t => String(t || "").toLowerCase().includes(q)))
+    .sort((a,b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
+  return `<section class="card ib-return">
+    <div class="bar"><h2 style="margin:0">Signed contracts</h2>
+      <button class="btn sm ghost" data-act="ciFilter" data-f="all">All contracts</button></div>
+    <p class="note">Each PDF includes the client’s answers, agreed terms and signature. Nothing else to fill in.</p>
+    <label class="f ci-search"><span>Client name or case number</span>
+      <input id="ci_q" type="search" data-act-input="ciSearch" value="${esc(CI_Q)}" autocomplete="off"></label>
+    ${CI.state !== "ok" ? ciListHtml() : !rows.length
+      ? `<p class="note">${q ? "No signed contracts match your search." : "No returned contracts yet. When a client signs through a secure contract link, the PDF will appear here."}</p>` :
+      `<ul class="ci-list">${rows.map(l => `<li class="ci-row" data-id="${esc(l.id)}">
+        <div class="ci-row-h"><b class="ci-name">${esc(l.signed_name || l.client_name)}</b><span class="tag rs-approved">Signed</span></div>
+        <div class="ci-row-m">${esc(l.case_no)} &middot; ${esc(ciWhen(l.submitted_at))}</div>
+        <div class="ci-row-m">Retainer <b>${esc(l.retainer)}</b></div>
+        <div class="ci-row-a">
+          <button class="btn accent" data-act="ciPdf" data-id="${esc(l.id)}">Download signed PDF</button>
+          <button class="btn ghost" data-act="ciOpen" data-id="${esc(l.id)}">Read contract</button>
+        </div></li>`).join("")}</ul>`}
+    ${CI.links.length >= 500 ? '<p class="note">Includes the latest 500 contract links. For older returns, open the original submission.</p>' : ""}
+  </section>`;
+}
 function ciListHtml(){
   if(CI.state === "never" || CI.state === "loading") return `<p class="note">Loading client intakes&hellip;</p>`;
   if(CI.state === "failed") return `<div class="err">The client intakes could not be loaded &mdash; ${esc(CI.err)}
@@ -32470,7 +32633,7 @@ function ciDetailHtml(){
   const [word, tone] = CI_STATUS[l.status] || [l.status, "rs-draft"];
   const done = ["submitted", "reviewed"].includes(l.status);
   return `<div class="card" id="ci-detail">
-    <div class="pagebar"><button class="btn sm ghost" data-act="ciClose">&larr; All client intakes</button></div>
+    <div class="pagebar"><button class="btn sm ghost" data-act="ciClose">&larr; ${CI_FILTER === "returned" ? "Signed contracts" : "All client intakes"}</button></div>
     <div class="ci-row-h"><h2 style="margin:0">${esc(l.client_name)}</h2><span class="tag ${tone}">${esc(word)}</span></div>
     <p class="note">Retainer <b>${esc(l.retainer)}</b> &middot; Non-refundable <b>${
       l.non_refundable == null ? "not entered yet" : esc(l.non_refundable)}</b>
@@ -32478,18 +32641,20 @@ function ciDetailHtml(){
     ${CI_MSG ? `<div class="note" role="status">${esc(CI_MSG)}</div>` : ""}
     ${CI_ERR ? `<div class="err" role="alert">${esc(CI_ERR)}</div>` : ""}
     <div class="ci-acts">
-      ${done && d.submission ? `<button class="btn accent" data-act="ciPdf" data-id="${esc(l.id)}">Download completed PDF</button>
+      ${done && d.submission ? `<button class="btn accent" data-act="ciPdf" data-id="${esc(l.id)}">${simpleOn() ? "Download signed PDF" : "Download completed PDF"}</button>
         <button class="btn ghost" data-act="openCaseTab" data-case="${esc(l.case_no)}" data-tab="details">Open intake in the portal</button>` : ""}
+      ${simpleOn() && done ? '<details class="ib-optional"><summary>Optional office actions</summary>' : ""}
       ${l.status === "submitted" ? `<button class="btn ghost" data-act="ciReviewed" data-id="${esc(l.id)}">Mark reviewed</button>` : ""}
       ${["ready", "sent", "viewed"].includes(l.status) ? ciShareHtml(l, true) : ""}
       ${l.status !== "revoked" && l.nonref_cents != null
         ? `<button class="btn ghost" data-act="poNew" data-id="${esc(l.id)}">Send Payment Options</button>` : ""}
       ${done && d.submission ? `<button class="btn ghost" data-act="leadRecordPay" data-case="${esc(l.case_no)}"
         >Record payment received</button>` : ""}
+      ${simpleOn() && done ? "</details>" : ""}
     </div>
     ${(l.payment_methods || []).length ? `<p class="hint ci-payon">Payment options included with this intake:
       <b>${esc(ciPayWords(l.payment_methods))}</b>.</p>` : ""}
-    ${done && d.submission ? `<p class="hint">A payment is recorded only when you confirm it here &mdash; sending
+    ${!simpleOn() && done && d.submission ? `<p class="hint">A payment is recorded only when you confirm it here &mdash; sending
       payment options, or a client tapping a payment button, never marks this intake paid.</p>` : ""}
     ${done && !d.submission ? `<p class="err">The submission this link produced has been deleted from the portal. The signed
       terms below are kept as the record of what was accepted.</p>` : ""}
@@ -32516,8 +32681,10 @@ function clientIntakesView(){
   /* `shell()` already draws the Back to Home bar on a Home card's screen. */
   if(PO) return poHtml();
   if(CI_OPEN) return ciDetailHtml();
+  if(!CI_FORM && !CI_SENT && CI_FILTER === "returned") return signedContractsHtml();
+  if(simpleOn() && (CI_FORM || CI_SENT)) return CI_FORM ? ciFormHtml() : ciSentHtml();
   return `<div class="card">
-    <div class="bar"><h2 style="margin:0">Client Intakes</h2>
+    <div class="bar"><h2 style="margin:0">${simpleOn() ? "Contract history" : "Client Intakes"}</h2>
       ${CI_FORM || CI_SENT ? "" : `<span class="ci-heads"><button class="btn accent ci-start" data-act="ciNew">Contract Send</button>
         <button class="btn ghost ci-paystart" data-act="poNew">Send Payment Options</button></span>`}</div>
     <p class="note">Prepare a private client's intake with their retainer, send the secure link by text, and find
@@ -32737,7 +32904,8 @@ async function ciPdf(id){
   if(!CI_OPEN || CI_OPEN.id !== id || CI_OPEN.state !== "ok") await ciOpen(id);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const root = $("cidoc");
-  if(!root || !CI_OPEN || !CI_OPEN.data){ CI_ERR = "The completed intake is not on screen to make a PDF from."; paint(); return; }
+  if(!CI_OPEN || CI_OPEN.id !== id) return;
+  if(!root || CI_OPEN.state !== "ok" || !CI_OPEN.data || CI_OPEN.data.link.id !== id){ CI_ERR = "The completed intake is not on screen to make a PDF from."; paint(); return; }
   try{
     const d = CI_OPEN.data;
     const blob = await pdfFromDoc(root, (n, total) =>
@@ -32841,7 +33009,7 @@ function detailList(s, mode){
   }
   const [words, tone] = completeness(s);
   return `${ME.role === "admin" ? `<div style="margin-bottom:10px"><span class="tag ${tone}">${esc(words)}</span></div>` : ""}
-  ${intakeSummaryHtml(s, p, claim)}
+  ${!simpleBarShown() || flatFee(WS.authorization?.retainer) || agreedMoney(WS.authorization?.retainer) ? intakeSummaryHtml(s, p, claim) : ""}
   <h3 class="sec-h">PROVIDED INFORMATION</h3>
   <dl class="detail">
     ${claim ? `${row("Carrier / TPA", p.carrier)}${row("Service requested", p.service_requested)}
@@ -32857,9 +33025,15 @@ function detailList(s, mode){
           area, and calls its free text a description. Office-only: the
           Worker's redaction allow-list does not name these keys, so an
           investigator is never sent them. */""}
-    ${claim ? "" : `${row("Address", p.client_address)}${row("City / area", p.area)}
+    ${claim ? "" : `${row(simpleBarShown() ? "Client address" : "Address", p.client_address)}${row("City / area", p.area)}
       ${row("Preferred contact", p.preferred_contact)}${row("Best time", p.best_time)}${row("Text before calling", p.text_before_call)}`}
     ${row(claim ? "Claimant" : "Subject", p.subject_name)}
+    ${simpleBarShown() && p.client_intake ? CI_FIELDS.flatMap(([, fields]) => fields
+      .filter(([k]) => !["full_name","phone","email","address","contact_method","best_time","text_before_call",
+        "subject_name","objective","start_date","description","urgency"].includes(k) &&
+        !(k === "start_location" && p.client_intake.start_mode === "address"))
+      .map(([k,l,w]) => row(k === "subject_email" ? "Subject email" : k === "subject_phone" ? "Subject phone" : l,
+        ciFieldValue(p.client_intake,k,w)))).join("") : ""}
     ${row(claim ? "Scope" : inquiry ? "Brief description" : "Objective", p.objective)}
     ${claim ? `${rowS("Known schedule / activity", p.known_schedule, p.known_schedule_status)}${row("Special instructions / restrictions", p.notes)}` : ""}
     ${/* MASTER-HANDOFF §7: what the client picked on the intake is REQUESTED.
@@ -33088,23 +33262,28 @@ function simpleIntakeBarHtml(s){
     ${got ? "" : `<button class="btn sm ghost" data-act="retQuick">${flatFee(ret) ? "Record flat fee"
       : agreedMoney(ret) ? "Record payment" : "Record retainer"}</button>`}
   </div>`;
-  return `<div class="simp-bar">
+  const returned = p.source === "client_intake_link" && p.client_intake_link && p.client_intake && signed;
+  return `${inboxBrief(s)}<div class="simp-bar">
     <div class="simp-acts">
+      ${returned ? '<button class="uibtn ib-download" data-act="inboxSigned">Download signed PDF</button>' : ""}
+      <details class="ib-optional"${flatFee(ret) || agreedMoney(ret) ? " open" : ""}><summary>Optional office actions</summary>
       ${accepted
         ? `<button class="uibtn pri" data-act="wsTab" data-tab="overview">Open case</button>`
         : `<button class="uibtn acc" data-act="acceptIntake" data-case="${esc(WS_CASE)}"${
             ACCEPT_BUSY === WS_CASE ? " disabled" : ""}>${
             ACCEPT_BUSY === WS_CASE ? "Accepting&hellip;" : "Create case / Accept"}</button>`}
+      ${simpleStatusHtml(s, p)}
+      ${sheetRow}${claim ? "" : retRow}
+      </details>
       <button class="uibtn sec" data-act="leadSheet" data-case="${esc(WS_CASE)}"
-        data-kind="${esc(s.kind || "")}">${sheet ? "Send new rate sheet" : "Send rate sheet"}</button>
+        data-kind="${esc(s.kind || "")}">${inboxIcon("sheet")}${sheet ? "Send new rate sheet" : "Send rate sheet"}</button>
+      ${inboxTools(s, returned)}
       ${/* A REAL DESTINATION, NOT A BUTTON FOR THE SCREEN YOU ARE ON. The
            signature sits at the far end of a long record — 1400px of form on a
            390px phone — so this jumps to it. Drawn only when there IS one:
            a control that can open nothing must not be drawn as a button. */""}
-      ${signed ? `<button class="uibtn sec" data-act="simpleSig">View signed intake</button>` : ""}
+      ${signed && !returned ? `<button class="uibtn sec" data-act="simpleSig">View signed intake</button>` : ""}
     </div>
-    ${simpleStatusHtml(s, p)}
-    ${sheetRow}${claim ? "" : retRow}
   </div>`;
 }
 
@@ -35107,7 +35286,7 @@ document.addEventListener("click", ev => {
      Before the chain, because it is not a destination and must not compete
      with one. */
   if(act === "amNoop" && SHEET_WIZ){ rswBlurIfBlank(ev.target); }
-  if(act === "backToCases"){ VIEW = "list"; render(); }
+  if(act === "backToCases"){ VIEW = "list"; render(); if(simpleOn() && TAB === "dashboard") window.scrollTo(0,0); }
   else if(act === "navToggle"){
     /* The drawer slides rather than blinks (owner, 2026-09-02). Opening rides
        a one-shot `navanim` class so a background repaint while the drawer is
@@ -35205,6 +35384,7 @@ document.addEventListener("click", ev => {
   else if(act === "asstResume"){ if(ASST){ ASST.view = "chat"; paint(); } }
   else if(act === "tab"){
     if(TAB === "leads" && el.dataset.tab !== "leads") LEAD_MSG = "";
+    if(el.dataset.tab === "cintakes" && (el.dataset.signed || CI_FILTER === "returned")){ CI_FILTER = el.dataset.signed ? "returned" : "all"; CI_Q = ""; window.scrollTo(0,0); }
     TAB = el.dataset.tab; paint();
     if(TAB === "leads" && ME.role === "admin") loadSpamCount();
     if(TAB === "calendar") loadCalendar(CAL ? CAL.month : "");
@@ -35258,7 +35438,12 @@ document.addEventListener("click", ev => {
   else if(act === "openCaseTab"){ openCase(el.dataset.case, el.dataset.tab); }
   /* CLIENT INTAKES (owner brief 2026-11-04). */
   else if(act === "ciFromWiz"){ ciFromWizard(); }
-  else if(act === "ciNew"){ TAB = "cintakes"; navClose(); ciNewForm(null); paint(); loadCI();
+  else if(act === "ciNew"){
+    // The list and payment panel already loaded these settings. A second
+    // response would rebuild the form under the first keystrokes.
+    const prepared = TAB === "cintakes" && CI.state === "ok" && !!CI.options;
+    VIEW = "list"; TAB = "cintakes"; navClose(); ciNewForm(null); paint();
+    if(!prepared) loadCI();
     const fm = $("ci-form"); if(fm) fm.scrollIntoView({ block: "start" }); }
   else if(act === "ciCreate"){ ciSave(false); }
   else if(act === "ciDraft"){ ciSave(true); }
@@ -35303,9 +35488,9 @@ document.addEventListener("click", ev => {
   else if(act === "ciOpen"){ ciOpen(el.dataset.id); window.scrollTo(0, 0); }
   else if(act === "ciClose"){ CI_OPEN = null; CI_MSG = ""; CI_ERR = ""; paint(); }
   else if(act === "ciEdit"){ const l = CI.links.find(x => x.id === el.dataset.id); if(l){ ciNewForm(l); paint(); } }
-  else if(act === "ciPdf"){ ciPdf(el.dataset.id); }
+  else if(act === "ciPdf"){ window.scrollTo(0,0); ciPdf(el.dataset.id); }
   else if(act === "ciBlankPdf"){ ciBlankPdf(); }
-  else if(act === "ciFilter"){ CI_FILTER = el.dataset.f || "all"; paint(); }
+  else if(act === "ciFilter"){ if(CI_FILTER === "returned") CI_Q = ""; CI_FILTER = el.dataset.f || "all"; paint(); }
   else if(act === "ciRetry"){ CI.state = "loading"; paint(); loadCI(); }
   else if(act === "acceptIntake"){ acceptIntake(el.dataset.case); }
   else if(act === "viewMode"){ setViewMode(el.dataset.mode); }
@@ -35313,7 +35498,28 @@ document.addEventListener("click", ev => {
      EXISTING details tab, which is already the whole submitted record (§5).
      A second renderer of what the client sent is the parallel system this
      project forbids, and it is the one that would drift. */
-  else if(act === "simpleOpen"){ openCase(el.dataset.case, "details"); }
+  else if(act === "inboxSigned" && VIEW === "case" && simpleBarShown()){
+    const p = WS.submission?.payload;
+    if(p?.source !== "client_intake_link" || !p.client_intake_link) return;
+    VIEW = "list"; TAB = "cintakes"; CI_FILTER = "returned"; CI_Q = ""; navClose();
+    window.scrollTo(0,0); ciPdf(p.client_intake_link); loadCI();
+  }
+  else if(act === "inboxRead" && simpleOn()){
+    resetInbox(); inbox.filter = "all"; paint();
+    $("ib_start").focus({preventScroll:true}); $("ib_start").scrollIntoView({block:"start"});
+  }
+  else if(act === "inboxFilter" && simpleOn()){
+    inbox.filter = el.dataset.filter; inbox.limit = SIMPLE_ACTION_CAP;
+    $("ib_results").innerHTML = inboxResults();
+    document.querySelector('.ib-filters [aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+  else if(act === "inboxMore" && simpleOn()){
+    inbox.limit += SIMPLE_ACTION_CAP;
+    $("ib_results").innerHTML = inboxResults();
+    document.querySelectorAll('.ib-home [data-act="simpleOpen"]')[inbox.limit-SIMPLE_ACTION_CAP]?.focus();
+  }
+  else if(act === "inboxPay" || act === "inboxForm"){ inboxPrepare(act, el.dataset.case); }
+  else if(act === "simpleOpen"){ openCase(el.dataset.case, "details"); window.scrollTo(0,0); }
   /* VIEW SIGNED INTAKE is a jump, not a screen — the signature sits at the far
      end of a record that measures well over a thousand pixels on a phone. It
      moves FOCUS as well as the viewport, because a scroll alone leaves a
@@ -35695,12 +35901,14 @@ document.addEventListener("click", ev => {
   else if(act === "addDemo"){ addDemoCase(); }
   else if(act === "clearDemo"){ clearDemoCases(); }
   else if(act === "wsTab"){ if(WS_TAB !== el.dataset.tab){ WS_NOTICE = ""; ACT_MODAL = null; }
+    if(simpleOn() && (WS_TAB === "details" || el.dataset.tab === "details")) window.scrollTo(0,0);
     WS_TAB = el.dataset.tab; WS_ERR = ""; WS_MORE = false;
     if(WS_TAB === "package"){ PKG = null; loadPackage(); }
     else if(WS_TAB === "timeline"){ paintCase(); loadTimeline(); } else paintCase(); }
   /* Unit 38 — the More menu. A toggle and nothing else: choosing anything in
      it goes through wsTab, which closes it. */
-  else if(act === "wsMore"){ WS_MORE = !WS_MORE; paintCase(); }
+  else if(act === "wsMore"){ WS_MORE = !WS_MORE; paintCase();
+    if(WS_MORE && simpleBarShown()) document.querySelector(".wsmorelist")?.scrollIntoView({block:"center"}); }
   /* The section bar is gone (Unit 38) and nothing renders data-act="wsSec"
      any more, but the handler stays: `wsSections()` is still the source
      `wsMore()` derives from, and an old bookmark or a stale tab that fires
@@ -36062,6 +36270,7 @@ document.addEventListener("click", ev => {
      pre-filled, and a successful send stamps the lead server-side. */
   else if(act === "leadSheet"){
     const c = CASES.find(x => x.case_no === el.dataset.case) || {};
+    const contact = VIEW === "case" && WS_CASE === el.dataset.case && WS?.submission?.payload;
     /* `legal` is carried so the wizard can NAME the door it will actually
        send (hotfix, 2026-08-21). A legal case takes the private SHEET and the
        LEGAL door, so the sheet id alone cannot label the intake — it said
@@ -36069,7 +36278,7 @@ document.addEventListener("click", ev => {
        `?assignment=legal`. It is the row's own category fact, not a guess. */
     SHEET_WIZ = {sheet: el.dataset.kind === "claims" ? "insurance_assignment" : "private_retainer",
                  legal: !!c.legal, attemptKey: newAttemptKey(),
-                 clientName: c.client_name || "", clientPhone: c.client_phone || "",
+                 clientName: c.client_name || "", clientPhone: c.client_phone || contact?.client_phone || "",
                  step: 1, to: c.client_email || "", caseNo: el.dataset.case, note: "",
                  include: true, pay: true, payMethods: [], err: "", fromLead: true,
                  /* Preselected from the case's own marker by wizSheetLoad, so
@@ -36592,11 +36801,20 @@ document.addEventListener("change", ev => {
 
 document.addEventListener("input", ev => {
   const din = ev.target.dataset ? ev.target.dataset.actInput : "";
+  // Background payment and sheet reads may repaint during the first keystrokes.
+  if(SHEET_WIZ && ["wiz_cname","wiz_cphone","wiz_to","wiz_note","wiz_case"].includes(ev.target.id)){
+    const fields = {wiz_cname:"clientName",wiz_cphone:"clientPhone",wiz_to:"to",wiz_note:"note",wiz_case:"caseNo"};
+    SHEET_WIZ[fields[ev.target.id]] = ev.target.value;
+  }
   if(din) srActed();
   /* Unit 17 — the reason boxes and the date survive async repaints (loadCloseout
      resolving, a retention write returning) without the box being rebuilt mid-word. */
   if(din === "retDraft"){ RTN_DRAFT[ev.target.id] = ev.target.value; return; }
   if(din === "ciCollect"){ ciChanged(); ciCollect(); return; }
+  if(din === "inboxFind" && simpleOn() && $("ib_results")){
+    inbox.q = ev.target.value; inbox.limit = SIMPLE_ACTION_CAP;
+    $("ib_results").innerHTML = inboxResults(); return;
+  }
   if(din === "ciSearch"){ CI_Q = ev.target.value; paint(); return; }
   /* A typed retainer makes the shown message stale at once — Text and Copy
      stand down until the Worker has composed it again. */
