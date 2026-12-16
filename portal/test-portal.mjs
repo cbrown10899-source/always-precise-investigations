@@ -32091,6 +32091,36 @@ section('The Client Record strip, and opening the document exactly as it was sen
      ['Received', 'Signed', 'Rate sheet', 'Retainer'].every(k => sum.includes(k)),
      JSON.stringify(sum));
 
+  /* ---- WHOSE SIGNATURE IS ON THE RATE SHEET. Four states, each said in its
+     own words, and a signature never shown on a document it does not cover. */
+  const sheetState = (docs) => page.evaluate((docs) => {
+    DOCS[WS_CASE] = { documents: docs }; delete DOCS_ERR[WS_CASE]; paint();
+    const h = [...document.querySelectorAll('.sec-h')].find(x => x.textContent.trim() === 'ASSOCIATED RATE SHEET');
+    const dl = h.nextElementSibling;
+    return { text: dl.textContent.replace(/\s+/g, ' '), sigs: dl.querySelectorAll('img.sig').length };
+  }, docs);
+  const PX = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const sheetDoc = (id, at, over) => ({ doc_id: id, kind: 'rate_sheet', ok: true, send_context: 'private',
+    retainer_amount: 2000, non_refundable: 1000, recipient: 'c@example.com', sent_at: at,
+    intake_included: true, accepted: null, ...over });
+  const signedBy = { submission_id: 1, case_no: 'API-20260812-9999', signed_name: 'Test Client',
+    signed: true, signature: PX, accepted_at: '2026-08-13T10:00:00.000Z' };
+  const waiting = await sheetState([sheetDoc('DOC-b', '2026-08-14T10:00:00.000Z')]);
+  ok('an unsigned sheet says it is waiting for the client and shows no signature',
+     /Not signed yet/.test(waiting.text) && waiting.sigs === 0, JSON.stringify(waiting));
+  const noDoor = await sheetState([sheetDoc('DOC-b', '2026-08-14T10:00:00.000Z', { intake_included: false })]);
+  ok('a sheet sent without an intake link says there was nowhere to sign',
+     /without an intake link/.test(noDoor.text) && noDoor.sigs === 0, JSON.stringify(noDoor));
+  const signedSheet = await sheetState([sheetDoc('DOC-b', '2026-08-12T10:00:00.000Z', { accepted: signedBy })]);
+  ok('a signed sheet shows the name, the drawn signature and where it was signed',
+     /Test Client/.test(signedSheet.text) && /API-20260812-9999/.test(signedSheet.text)
+       && signedSheet.sigs === 1, JSON.stringify(signedSheet));
+  const resent = await sheetState([sheetDoc('DOC-b', '2026-08-14T10:00:00.000Z'),
+    sheetDoc('DOC-a', '2026-08-12T10:00:00.000Z', { accepted: signedBy })]);
+  ok('a resend keeps the earlier signed sheet visible without claiming it for the new one',
+     /Not signed yet/.test(resent.text) && /Earlier rate sheet, signed/.test(resent.text)
+       && /not this one/.test(resent.text) && resent.sigs === 1, JSON.stringify(resent));
+
   await page.close();
 }
 

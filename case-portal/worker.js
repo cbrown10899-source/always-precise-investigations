@@ -1418,9 +1418,21 @@ async function caseDocuments(env, user, caseNo) {
   if (rows.length && !miss.includes('document_acceptance')) {
     /* ONE STATEMENT for the whole page of documents, the Unit 10 rule — a case
        with forty sends costs what a case with one costs. */
+    /* READ BY DOCUMENT, NOT BY THE ACCEPTANCE'S OWN CASE NUMBER. The public
+       intake mints a new request number every time, so a sheet sent on an
+       EXISTING case and signed through its own door is accepted under a
+       different number from the case it was sent for. The token is still the
+       only thing that links the two; nothing is matched by name or address.
+       The drawn mark comes from that same submission, never from this case's
+       own intake. */
     const acc = (await env.DB.prepare(
-      `SELECT doc_id, submission_id, signed_name, signed, accepted_at
-         FROM document_acceptance WHERE case_no = ? ORDER BY id`).bind(caseNo).all()).results || [];
+      `SELECT a.doc_id, a.submission_id, a.case_no, a.signed_name, a.signed, a.accepted_at,
+              CASE WHEN a.signed = 1 AND d.kind = 'rate_sheet' AND json_valid(s.payload)
+                   THEN json_extract(s.payload, '$.signature') END AS signature
+         FROM document_acceptance a
+         JOIN sent_document d ON d.doc_id = a.doc_id
+         LEFT JOIN submissions s ON s.id = a.submission_id
+        WHERE d.case_no = ? ORDER BY a.id`).bind(caseNo).all()).results || [];
     for (const a of acc) accepted.set(a.doc_id, a);
   }
   return json({ documents: rows.map(r => {
@@ -1433,8 +1445,9 @@ async function caseDocuments(env, user, caseNo) {
              record_copy: !!r.record_copy,
              agreement: c ? { total_due: c.total_due == null ? null : Number(c.total_due),
                               term: agreementTerm(c.payment_label_kind), title: c.title } : null,
-             accepted: a ? { submission_id: a.submission_id, signed_name: a.signed_name,
-                             signed: !!a.signed, accepted_at: a.accepted_at } : null };
+             accepted: a ? { submission_id: a.submission_id, case_no: a.case_no,
+                             signed_name: a.signed_name, signed: !!a.signed,
+                             signature: a.signature || null, accepted_at: a.accepted_at } : null };
   }) });
 }
 
