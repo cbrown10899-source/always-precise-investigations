@@ -29100,6 +29100,11 @@ async function pdfFromDoc(root, foot){
       + " /Contents " + (firstPage + i * 2) + " 0 R >>" ] });
   });
 
+  return pdfSerialize(objects);
+}
+
+// Regular documents and fillable templates share one binary writer.
+function pdfSerialize(objects){
   const out = [];
   let len = 0;
   const push = (x) => { const b = typeof x === "string" ? pdfChunk(x) : x; out.push(b); len += b.length; };
@@ -32715,12 +32720,7 @@ function ciFillablePdf(t){
   close();
   objs[1]=`<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${fields.join(" ")}] /DR ${res} /DA (/Helv 10 Tf 0 g) >> >>`;
   objs[2]=`<< /Type /Pages /Count 2 /Kids [${pages.join(" ")}] >>`;
-  let pdf="%PDF-1.7\n", xref=`xref\n0 ${objs.length}\n0000000000 65535 f \n`;
-  for(let i=1;i<objs.length;i++){
-    xref+=String(pdf.length).padStart(10,"0")+" 00000 n \n";
-    pdf+=`${i} 0 obj\n${objs[i]}\nendobj\n`;
-  }
-  return new Blob([pdfChunk(pdf+xref+`trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`)],{type:"application/pdf"});
+  return pdfSerialize(objs.slice(1).map((body,i) => ({num:i+1,parts:[body]})));
 }
 
 function ciFileName(d){
