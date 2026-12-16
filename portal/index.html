@@ -4135,6 +4135,8 @@
 .ci-choices legend{font-size:.85rem;font-weight:600;margin-bottom:6px}
 .ci-opt{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;margin-bottom:8px;
   border:1.5px solid var(--line);border-radius:var(--r-btn);cursor:pointer;background:var(--card)}
+.ci-ret-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:0 8px}
+.ci-ret-grid .ci-opt{padding:6px 8px;gap:6px;overflow-wrap:anywhere}
 .ci-opt.on{border-color:var(--teal);background:var(--teal-wash)}
 .ci-opt input{width:20px;height:20px;flex:none}
 .ci-live{margin:10px 0 12px}
@@ -7081,8 +7083,8 @@ const QT = {
      payment panel. No ground, so no art treatment, by data. */
   payopts: {fam:"money", act:"poNew", icon:"&#128179;", label:"Send Payment Options",
             sub:"Cash App, Venmo", admin:true},
-  cintake: {fam:"intake", ground:"cintake", act:"ciNew", icon:"&#128221;", label:"Prepare &amp; Send Client Intake",
-            sub:"Retainer, link, signature", admin:true},
+  cintake: {fam:"intake", ground:"cintake", act:"ciNew", icon:"&#128221;", label:"Contract Send",
+            sub:"Rates, intake &amp; signature", admin:true},
   newlead: {fam:"intake", ground:"intake", art:"new-intake", act:"tab", tab:"newlead",  icon:"&#10133;",  label:"New Intake",
             sub:"Choose the type", admin:true},
   /* The three kinds are the same door one step in: nlKind is the button
@@ -10718,7 +10720,7 @@ function wizRetainerHtml(w){
          nothing; it opens the prepare form, where both amounts are
          confirmed before any link exists. */""}${wizContext(w) === "private" && !w.legal
       ? `<div class="ci-wizdoor"><button type="button" class="btn sm ghost" data-act="ciFromWiz"
-          >Prepare a signed client intake with this retainer instead &rarr;</button></div>` : ""}
+          >Contract Send &middot; Rates + long intake with this retainer &rarr;</button></div>` : ""}
     <p class="hint">${w.retainerUnrecorded
       /* Said plainly, because the difference is invisible otherwise: the client
          is quoted this figure and the office cannot look it up afterwards. */
@@ -10944,7 +10946,8 @@ function sheetWizardHtml(){
         <span>Include the <b>${intakeLabel}</b> form link</span></label>
       <p class="hint">The matching intake is paired automatically. ${w.sheet === "insurance_assignment"
         ? "Carriers land on the Secure Assignment Intake — never the consumer picker."
-        : "Private clients land on the private intake — the carrier path is never offered."}</p>
+        : w.legal ? "The law firm receives its legal assignment form."
+        : "For the long form with locked amounts and signature, use Contract Send. This checkbox includes the standard intake."}</p>
       ${wizLegalSvcHtml(w)}
       ${wizCustomHtml(w)}
       ${/* THE STANDARD RETAINER SELECTOR IS WITHDRAWN IN FULL CUSTOM, not
@@ -11460,7 +11463,7 @@ function sheetsView(){
          row, so the send row's own layout (button beside its Next-step panel)
          is exactly what it was. A door, nothing more. */""}${
       open.id === "private_retainer" && (open.context || "private") === "private"
-      ? `<div class="ci-sheetdoor"><button class="btn ghost" data-act="ciNew">Prepare client intake with retainer &rarr;</button>
+      ? `<div class="ci-sheetdoor"><button class="btn ghost" data-act="ciNew">Contract Send &middot; Prepare client intake with retainer &rarr;</button>
           <span class="hint">Text the client a secure intake that carries the retainer and takes their signature.</span></div>` : ""}
     ${SHEET_MSG ? `<div class="note" style="margin-top:4px">${esc(SHEET_MSG)}</div>` : ""}
   </div>` : ""}
@@ -31982,6 +31985,7 @@ function ciNewForm(src){
       confirm: false, err: "" }
     : { id: null, client_name: "", client_phone: "", client_email: "", choice: "",
         custom: "", nr: "", pay: false, payM: "both", confirm: false, err: "" };
+  CI_FORM.min_hours = src && src.min_hours || "";
   CI_SENT = null; CI_OPEN = null; CI_PREVIEW = null; CI_MSG = ""; CI_ERR = ""; PO = null;
 }
 
@@ -32113,6 +32117,7 @@ function ciFromWizard(){
   CI_FORM.client_email = w.to || "";
   if(cents != null && cents > 0){ CI_FORM.choice = "custom"; CI_FORM.custom = (cents / 100).toFixed(2); }
   CI_FORM.nr = w.nonRef || "";
+  CI_FORM.min_hours = w.minHours || "";
   CI_FORM.fromSheet = true;
   SHEET_WIZ = null;
   TAB = "cintakes"; navClose(); paint(); loadCI();
@@ -32130,6 +32135,13 @@ function ciMatchPreset(){
 /* The form's inputs are collected on every keystroke and the derived figures
    rewritten IN PLACE, without a repaint — rebuilding the box somebody is
    typing in is the defect this file already records twice. */
+function ciChanged(){
+  if(CI_FORM) CI_FORM.confirm = false;
+  if($("ci_confirm")) $("ci_confirm").checked = false;
+  CI_PREVIEW = null;
+  const preview = document.querySelector("#ci-form .ci-prev");
+  if(preview) preview.remove();
+}
 function ciCollect(){
   if(!CI_FORM) return;
   const g = id => { const e = $(id); return e ? e.value : undefined; };
@@ -32149,7 +32161,7 @@ function ciLiveHtml(){
   return `<div class="ci-sum"><div><span>Retainer</span><b>${esc(a)}</b></div>
     <div><span>Non-refundable portion</span><b>${esc(b)}</b></div>
     <div><span>Rate</span><b>${esc(ciMoney(o.hourly_cents || 0))}/hr</b></div>
-    <div><span>Minimum</span><b>${esc(String(o.min_hours || ""))}-hour minimum per surveillance day</b></div></div>`;
+    <div><span>Minimum</span><b>${esc(String(CI_FORM.min_hours || o.min_hours || ""))}-hour minimum per surveillance day</b></div></div>`;
 }
 
 function ciFormHtml(){
@@ -32159,24 +32171,26 @@ function ciFormHtml(){
     <input type="radio" name="ci_choice" data-act-change="ciChoice" value="${esc(value)}" ${f.choice === value ? "checked" : ""}>
     <span>${label}</span></label>`;
   return `<div class="card ci-form" id="ci-form">
-    <h2 style="margin:0 0 4px">${f.id ? "Draft client intake" : "Prepare &amp; send client intake"}</h2>
-    <p class="note" style="margin-top:0">The client completes and signs it on their own phone. Both amounts you
-      enter here are fixed on the link &mdash; the client can read them but cannot change them.</p>
+    <h2 style="margin:0 0 4px">${f.id ? "Contract Send &middot; Draft" : "Contract Send"}</h2>
+    <p class="note" style="margin-top:0">One secure link includes the private rate sheet, full intake and signature. You set the amounts and daily minimum. The client can read them only. Payments received and balances stay with the office.</p>
     ${f.fromSheet ? `<p class="hint ci-fromsheet">Carried over from the rate sheet: the client's details and the
       retainer. Check them, enter the non-refundable amount if it is blank, and confirm.</p>` : ""}
     <label class="f"><span>Client name</span><input id="ci_name" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_name)}"></label>
     <p class="hint">Enter at least one contact method: phone number for text, or email address for email.</p>
     <label class="f"><span>Phone number <span class="optn">(optional with email)</span></span><input id="ci_phone" type="tel" inputmode="tel" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_phone)}"></label>
     <label class="f"><span>Email address <span class="optn">(optional with phone)</span></span><input id="ci_email" type="email" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_email)}"></label>
-    <fieldset class="ci-choices"><legend>Retainer</legend>
+    <fieldset class="ci-choices"><legend>Retainer</legend><div class="ci-ret-grid">
       ${o.presets.map(p => opt(p.value, `<b>${esc(p.retainer)}</b>`)).join("")}
-      ${opt("custom", "<b>Custom retainer</b>")}
+      ${opt("custom", "<b>Custom retainer</b>")}</div>
       ${f.choice === "custom" ? `<label class="f" style="margin:8px 0 0"><span>Custom retainer amount</span>
         <input id="ci_custom" inputmode="decimal" data-act-input="ciCollect" placeholder="e.g. 5200" value="${esc(f.custom)}"></label>` : ""}
     </fieldset>
     <label class="f"><span>Non-refundable portion</span>
       <input id="ci_nr" inputmode="decimal" data-act-input="ciCollect" autocomplete="off" placeholder="Amount for this client" value="${esc(f.nr || "")}">
       <span class="hint">Enter the amount for this client &mdash; from zero up to the full retainer. It is not calculated for you.</span></label>
+    <label class="f"><span>Minimum hours per surveillance day</span>
+      <select id="ci_hours" data-act-change="ciHours">${(o.min_hours_choices || []).map(h =>
+        `<option value="${Number(h)}" ${Number(f.min_hours || o.min_hours) === h ? "selected" : ""}>${Number(h)} hours</option>`).join("")}</select></label>
     <div id="ci_live" class="ci-live" aria-live="polite">${ciLiveHtml()}</div>
     <div class="ci-pay">
       <label class="cap"><input type="checkbox" id="ci_pay" data-act-change="ciPayChk" ${f.pay ? "checked" : ""}>
@@ -32189,7 +32203,7 @@ function ciFormHtml(){
         buttons that open the firm's Cash App or Venmo. Nothing is charged automatically and nothing is marked paid.</span>
     </div>
     <label class="cap ci-confirm"><input type="checkbox" id="ci_confirm" data-act-change="ciCollectChk" ${f.confirm ? "checked" : ""}>
-      <span>I confirm both amounts &mdash; the retainer and the non-refundable portion &mdash; for this client.</span></label>
+      <span>I confirm the retainer, non-refundable amount and daily minimum for this client.</span></label>
     ${f.err ? `<div class="err" role="alert">${esc(f.err)}</div>` : ""}
     <div class="ci-acts">
       <button class="btn accent" data-act="ciCreate" ${CI_BUSY ? "disabled" : ""}>Create Secure Client Link</button>
@@ -32212,15 +32226,24 @@ function ciPreviewHtml(){
   const t = CI_PREVIEW.terms;
   return `<div class="ci-prev" id="ci-prev"><div class="ci-prev-h">Client form preview
       <button class="btn sm ghost" data-act="ciPreviewClose">Close preview</button></div>
+    ${t.client_authorization ? `<div class="ci-acts"><button class="btn ghost" data-act="ciPaper">Download fillable PDF</button></div>
+      <p class="hint">The two-page PDF includes the selected terms. Use the secure link for online signatures and automatic filing. PDF replies must be filed manually.</p>` : ""}
     <ol class="ci-prev-steps"><li>Client information</li><li>Type of investigation</li><li>Subject information</li>
       <li>Vehicle information</li><li>Investigation objective</li><li>Scheduling</li>
       <li><b>Retainer &amp; payment terms</b></li><li><b>Client authorization &amp; signature</b></li></ol>
+    ${t.client_authorization ? `<p class="note">Scheduling asks for a separate surveillance address, confirmation or a request for help.</p>
+      <h3>Private rate sheet &middot; Office use only</h3>` : ""}
     ${ciTermsHtml(t)}
+    ${ciContractDetails(t)}
     <p class="note">${esc(t.conditions)}</p>
     <p class="note"><b>The client acknowledges:</b> ${esc(t.acknowledgment)}</p>
     <ul class="ci-auth">${t.authorization.map(a => `<li>${esc(a)}</li>`).join("")}</ul>
     <p class="note">Below this: typed full name, agreement box and a drawn signature. The date and time are recorded on submission.</p>
   </div>`;
+}
+function ciContractDetails(t){
+  return t.client_authorization ? (t.private_rate_details || []).map(l => `<p><b>${esc(l.label)}</b> ${esc(l.note)}</p>`).join("") +
+    `<p>${esc(t.client_authorization)}</p>` : "";
 }
 function ciTermsHtml(t){
   return `<div class="ci-terms">${t.lines.map(l => `<div class="ci-trow${l.term ? " term" : ""}">
@@ -32244,7 +32267,8 @@ function ciSentHtml(){
   return `<div class="card ci-form" id="ci-sent">
     <h2 style="margin:0 0 4px">Secure link ready for ${esc(l.client_name)}</h2>
     <div class="ci-sum"><div><span>Retainer</span><b>${esc(l.retainer)}</b></div>
-      <div><span>Non-refundable portion</span><b>${esc(l.non_refundable)}</b></div></div>
+      <div><span>Non-refundable portion</span><b>${esc(l.non_refundable)}</b></div>
+      <div><span>Daily minimum</span><b>${esc(String(l.min_hours))} hours</b></div></div>
     ${(l.payment_methods || []).length ? `<p class="hint ci-payon">Payment options included with this intake:
       <b>${esc(ciPayWords(l.payment_methods))}</b>. The client sees them after submitting.</p>` : ""}
     <label class="f"><span>Secure client link</span><input id="ci_url" readonly value="${esc(l.url || "")}"></label>
@@ -32308,12 +32332,12 @@ function ciListHtml(){
 /* ---- one prepared intake, read in full ---------------------------------- */
 const CI_FIELDS = [
   ["1. Client information", [["full_name", "Full legal name"], ["preferred_name", "Preferred name"],
-    ["phone", "Phone"], ["email", "Email"], ["address", "Address"], ["contact_method", "Preferred contact method", "contact"],
+    ["phone", "Phone"], ["email", "Email"], ["address", "Client mailing address"], ["contact_method", "Preferred contact method", "contact"],
     ["best_time", "Best time to contact", "best"], ["text_before_call", "Please text before calling", "yes"]]],
   ["2. Type of investigation", [["investigation_type", "Type", "type"], ["type_other", "Other — described"],
     ["description", "Description and timeline"]]],
   ["3. Subject information", [["subject_name", "Subject name"], ["subject_age", "Approximate age / DOB"],
-    ["subject_address", "Known address"], ["subject_phone", "Phone"], ["subject_email", "Email"],
+    ["subject_address", "Subject home or last known address"], ["subject_phone", "Phone"], ["subject_email", "Email"],
     ["subject_workplace", "Workplace"], ["subject_locations", "Known locations"], ["subject_photo", "Photo available"]]],
   ["4. Vehicle information", [["vehicle_year", "Year"], ["vehicle_make", "Make"], ["vehicle_model", "Model"],
     ["vehicle_color", "Color"], ["vehicle_plate", "License plate"], ["vehicle_state", "State"],
@@ -32321,7 +32345,7 @@ const CI_FIELDS = [
   ["5. Investigation objective", [["objective", "What the client wants established"],
     ["known_schedule", "Known schedules and routines"], ["other_info", "Important people, vehicles, locations"]]],
   ["6. Scheduling", [["start_date", "Requested start date"], ["preferred_times", "Preferred dates / times"],
-    ["start_location", "Starting location"], ["safety_notes", "Access, parking and safety"], ["urgency", "Urgency", "urgency"]]],
+    ["start_location", "Surveillance starting location"], ["safety_notes", "Access, parking and safety"], ["urgency", "Urgency", "urgency"]]],
 ];
 const CI_WORDS = {
   contact: { call: "Phone call", text: "Text message", either: "Either", email: "Email" },
@@ -32398,6 +32422,7 @@ function ciDocHtml(d, blank){
        <p>Investigative rate: ${esc(ciMoney(o.hourly_cents || 0))} per hour, with a ${esc(String(o.min_hours || ""))}-hour minimum per surveillance day.</p>
        <p>Any unused retainer balance, additional charges, refunds and other payment conditions are governed by the Always Precise Investigations services agreement and applicable law.</p>`
     : `${t.lines.map(l => `<p class="ci-dl${l.term ? " ci-term" : ""}"><b>${esc(l.label)}:</b> ${esc(l.value)}</p>`).join("")}
+       ${ciContractDetails(t)}
        <p>${esc(t.conditions)}</p>
        <p><b>Client acknowledgment:</b> ${esc(t.acknowledgment)}</p>`;
   const auth = blank ? [
@@ -32488,7 +32513,7 @@ function clientIntakesView(){
   if(CI_OPEN) return ciDetailHtml();
   return `<div class="card">
     <div class="bar"><h2 style="margin:0">Client Intakes</h2>
-      ${CI_FORM || CI_SENT ? "" : `<span class="ci-heads"><button class="btn accent ci-start" data-act="ciNew">Prepare &amp; Send Client Intake</button>
+      ${CI_FORM || CI_SENT ? "" : `<span class="ci-heads"><button class="btn accent ci-start" data-act="ciNew">Contract Send</button>
         <button class="btn ghost ci-paystart" data-act="poNew">Send Payment Options</button></span>`}</div>
     <p class="note">Prepare a private client's intake with their retainer, send the secure link by text, and find
       the signed submission here when it comes back.
@@ -32503,7 +32528,8 @@ function clientIntakesView(){
 /* ---- actions ------------------------------------------------------------- */
 function ciBody(draft){
   const f = CI_FORM;
-  return { client_name: f.client_name, client_phone: f.client_phone, client_email: f.client_email,
+  return { contract_version: CI.options.contract_version, min_hours: f.min_hours || CI.options.min_hours,
+    client_name: f.client_name, client_phone: f.client_phone, client_email: f.client_email,
     retainer_choice: f.choice, custom_retainer: f.choice === "custom" ? f.custom : "",
     non_refundable: f.nr || "",
     include_payment: f.pay === true, payment_methods: f.pay ? (f.payM || "both") : undefined,
@@ -32513,6 +32539,7 @@ async function ciSave(draft){
   if(!CI_FORM || CI_BUSY) return;
   ciCollect();
   const f = CI_FORM;
+  if(!CI.options?.contract_version){ f.err = "Contract settings unavailable. Refresh before creating a link."; paint(); return; }
   if(!draft){
     const r = ciChoice(f);
     if(!String(f.client_name).trim()){ f.err = "Enter the client's name."; paint(); return; }
@@ -32533,21 +32560,24 @@ async function ciSave(draft){
   }
 }
 async function ciPreviewOpen(id){
-  CI_PREVIEW = { state: "loading" }; paint();
+  const pending = CI_PREVIEW = { state: "loading" }; paint();
   try{
     if(id){
       const d = await api(`/client-intakes/${encodeURIComponent(id)}`);
+      if(CI_PREVIEW !== pending) return;
       CI_PREVIEW = { state: "ok", terms: d.terms };
     }else{
       ciCollect();
       const r = ciChoice(CI_FORM);
       if(r.err){ CI_PREVIEW = { state: "failed", err: r.err }; paint(); return; }
       const d = await api("/client-intakes/preview", { method: "POST",
-        body: { retainer_choice: CI_FORM.choice, custom_retainer: CI_FORM.choice === "custom" ? CI_FORM.custom : "",
+        body: { contract_version: CI.options.contract_version, min_hours: CI_FORM.min_hours || CI.options.min_hours,
+                retainer_choice: CI_FORM.choice, custom_retainer: CI_FORM.choice === "custom" ? CI_FORM.custom : "",
                 non_refundable: CI_FORM.nr || "" } });
+      if(CI_PREVIEW !== pending) return;
       CI_PREVIEW = { state: "ok", terms: d.terms };
     }
-  }catch(e){ CI_PREVIEW = { state: "failed", err: e.message }; }
+  }catch(e){ if(CI_PREVIEW !== pending) return; CI_PREVIEW = { state: "failed", err: e.message }; }
   paint();
   const pv = $("ci-prev"); if(pv) pv.scrollIntoView({ block: "nearest" });
 }
@@ -32588,6 +32618,111 @@ async function ciCopy(id){
   if(!copied){ CI_ERR = "Copying is blocked on this device — select the link and copy it by hand."; paint(); return; }
   await ciAct(id, "shared", { via: "copy" }, "Link copied — paste it into a message to the client.");
 }
+function ciFillablePdf(t){
+  // The client fields are AcroForm widgets. Office entries are page content,
+  // drawn only from server-generated terms, never editable form fields.
+  const objs = [null, "", ""], pages = [], fields = [];
+  const add = s => (objs.push(s), objs.length-1);
+  const ref = i => i+" 0 R";
+  const stream = (s,extra="") => `<<${extra} /Length ${s.length}>>\nstream\n${s}\nendstream`;
+  const font = face => ref(add(`<< /Type /Font /Subtype /Type1 /BaseFont /${face} /Encoding /WinAnsiEncoding >>`));
+  const res = `<< /Font << /Helv ${font("Helvetica")} /Bold ${font("Helvetica-Bold")} >> >>`;
+  const checkArt = s => ref(add(stream("q 1 g 0 0 12 12 re f .3 .45 .56 RG .8 w .5 .5 11 11 re S "+s+" Q",
+    " /Subtype /Form /BBox [0 0 12 12] /Resources <<>>")));
+  const off = checkArt(""), on = checkArt(".05 .25 .39 RG 1.8 w 2 6 m 5 3 l 10 10 l S");
+  const navy=".045 .13 .21", blue=".13 .30 .43", teal=".02 .37 .40", white="1 1 1", pale=".94 .97 .98";
+  let ink="", ann=[], page;
+  const box=(x,y,w,h,c=pale)=>{ink+=`${c} rg ${x} ${792-y-h} ${w} ${h} re f\n`;};
+  const txt=(x,y,s,size=9,b=false,c=navy)=>{
+    ink+=`BT ${c} rg /${b?"Bold":"Helv"} ${size} Tf ${x} ${792-y} Td (${pdfLatin(s)}) Tj ET\n`;
+  };
+  function widget(k,label,x,y,w,h,attrs){
+    const r=ref(add(`<< /Type /Annot /Subtype /Widget /F 4 /P ${ref(page)} /Rect [${x} ${792-y-h} ${x+w} ${792-y}] /T (${k}) /TU (${pdfLatin(label)}) ${attrs} >>`));
+    ann.push(r);fields.push(r);
+  }
+  function field(k,label,x,y,w,h=36,multi=false){
+    box(x,y,w,h,".75 .82 .87");box(x+1,y+1,w-2,h-2,".975 .985 1");
+    txt(x+5,y+11,label,8.5,true);
+    widget(k,label,x+3,y+13,w-6,h-15,`/FT /Tx /DA (/Helv ${multi?9:10} Tf ${navy} rg) /Ff ${multi?4096:0} /V ()`);
+  }
+  function tick(k,label,x,y){
+    widget(k,label,x,y,12,12,`/FT /Btn /V /Off /AS /Off /AP << /N << /Off ${off} /Yes ${on} >> >>`);
+    txt(x+17,y+9.5,label,8.6);
+  }
+  function band(y,name,color=blue){box(32,y,548,20,color);txt(40,y+13.5,name,9.6,true,white);}
+  function top(n){
+    page=add("");pages.push(ref(page));ink="";ann=[];
+    box(0,0,612,44,navy);txt(32,27,"ALWAYS PRECISE INVESTIGATIONS",14,true,white);
+    txt(439,18,"PRIVATE CLIENT INTAKE",9,true,white);txt(439,31,"alwayspreciseinvestigations.net",8,false,white);
+    txt(32,64,n===1?"Private client intake":"Private client intake  /  Continued",15,true);
+    txt(32,79,n===1?"Complete both pages. Give your contact details here and the surveillance starting address in section 6.":"Use an additional sheet if you need more space. Include any details that could affect scheduling.",9);
+    box(32,755,548,1,".8 .84 .88");txt(32,770,"CONFIDENTIAL   /   Client intake information",8,true,blue);txt(533,770,`Page ${n} of 2`,8,true,blue);
+  }
+  function close(){
+    const content=ref(add(stream(ink)));
+    objs[page]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources ${res} /Contents ${content} /Annots [${ann.join(" ")}] >>`;
+  }
+  top(1);
+  band(92,"1    CLIENT INFORMATION");
+  field("full_name","Full legal name",32,117,302);field("preferred_name","Preferred name",340,117,240);
+  field("phone","Phone number",32,158,210);field("email","Email address",248,158,332);
+  field("address","Your mailing address (contact record only)",32,199,302);field("city","Your city / state / ZIP",340,199,240);
+  txt(32,253,"How may we contact you?",9,true);tick("call","Call",186,243);tick("text","Text",273,243);tick("by_email","Email",363,243);
+  band(267,"2    TYPE OF MATTER");
+  tick("surveillance","Surveillance",35,294);tick("domestic","Domestic / Infidelity",195,294);tick("custody","Custody / Family Matter",402,294);
+  tick("locate","Person Locate",35,314);tick("background","Background / Due Diligence",195,314);tick("civil","Civil / Legal Support",402,314);
+  tick("other","Other",35,342);field("type_other","Other matter",118,331,462,32);
+  field("description","Briefly describe what is happening and what brought you to us. Include a short timeline.",32,368,548,72,true);
+  band(449,"3    SUBJECT INFORMATION");
+  field("subject_name","Full name of the person to be investigated",32,474,302);field("subject_age","Date of birth / approximate age",340,474,240);
+  field("subject_address","Subject's home or last known address",32,515,302,44,true);field("subject_contact","Subject's phone / email, if known",340,515,240,44,true);
+  field("workplace","Employer / workplace, if known",32,564,302,44,true);field("other_locations","Other known locations",340,564,240,44,true);
+  tick("unknown_subject","I don't have this information at this time",35,615);tick("photo","Photo of subject available",340,615);
+  band(637,"4    VEHICLE INFORMATION");
+  field("vehicle","Year / make / model",32,662,251);field("color","Color",289,662,107);field("plate","License plate / state",402,662,178);
+  tick("unknown_vehicle","I don't have vehicle information at this time",35,707);tick("more_vehicles","Additional vehicles listed in section 5",340,707);
+  txt(32,739,"Continue to page 2 for the starting address, scheduling and authorization.",9,true,teal);
+  close();
+  top(2);
+  band(92,"5    INVESTIGATION OBJECTIVE");
+  field("objective","What do you want the investigation to establish or document? Be specific about the question you need answered.",32,117,548,57,true);
+  field("schedule","Known schedule, routines, locations or patterns (work hours, appointments, regular travel)",32,179,548,54,true);
+  field("other_info","Other people, vehicles or facts that may help identify the subject",32,238,548,50,true);
+  band(296,"6    WHERE SHOULD SURVEILLANCE BEGIN?",teal);
+  txt(32,330,"Use your own address only if this is where surveillance should begin. If unsure, check the help option below.",9,true,teal);
+  field("start_street","Surveillance starting address / unit",32,337,294);
+  field("start_city","City or town",332,337,130);field("start_state","State / ZIP",468,337,112);
+  tick("confirm_start","I confirm this starting address",34,380);tick("unknown_start","I need help confirming the address",215,380);tick("no_surveillance","No surveillance requested",435,380);
+  field("start_date","Requested start date",32,399,180);field("preferred_times","Best days and times, if known",218,399,362);
+  field("safety","Special access, parking or safety notes / partial location if the address is unknown",32,440,548,43,true);
+  tick("standard","Standard",34,490);tick("urgent","Time-sensitive / urgent",215,490);tick("flexible","No specific start date",435,490);
+  band(510,"7    CLIENT AUTHORIZATION");
+  pdfWrapLines(t.client_authorization,8.6,false,530).forEach((l,i)=>txt(35,544+i*10.5,l,8.6));
+  field("signature","Client signature",32,595,381,38);field("date","Date",419,595,161,38);
+  band(641,"OFFICE USE ONLY     /     RETAINER & PAYMENT RECORD",navy);
+  const opts=[1500,2000,3000], amount=ciCents(t.retainer);
+  [...opts,null].forEach((n,i)=>{
+    const x=[33,178,278,383][i];
+    const selected=amount!=null && (n?amount===n*100:!opts.includes(amount/100));
+    txt(x,677,selected?"[X]":"[  ]",10,true,selected?teal:navy);
+    txt(x+18,677,n?ciMoney(n*100)+(i?"":" Standard"):"Custom "+(selected?t.retainer:"$_________"),9,selected);
+  });
+  box(32,684,548,21);
+  txt(37,698,"Agreed retainer   "+(t.retainer||"____________"),9,true);
+  txt(244,698,"Received   ____________",9);txt(421,698,"Outstanding   ____________",9);
+  txt(33,718,"[  ]  Cash App                 [  ]  Venmo                 [  ]  Check                 [  ]  Cash                 [  ]  ACH / BILL",9);
+  box(32,725,548,21,pale);txt(37,739,`${t.hourly.replace("/hr","/hour")}      ${t.min_hours}-HOUR MINIMUM PER SURVEILLANCE DAY       NON-REFUNDABLE PORTION: ${t.non_refundable}`,9,true);
+  close();
+  objs[1]=`<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${fields.join(" ")}] /DR ${res} /DA (/Helv 10 Tf 0 g) >> >>`;
+  objs[2]=`<< /Type /Pages /Count 2 /Kids [${pages.join(" ")}] >>`;
+  let pdf="%PDF-1.7\n", xref=`xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for(let i=1;i<objs.length;i++){
+    xref+=String(pdf.length).padStart(10,"0")+" 00000 n \n";
+    pdf+=`${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  return new Blob([pdfChunk(pdf+xref+`trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`)],{type:"application/pdf"});
+}
+
 function ciFileName(d){
   const n = String(d.link.client_name || "client").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
   return `Client-Intake-${d.link.case_no || "draft"}-${n || "client"}.pdf`;
@@ -32752,8 +32887,8 @@ function detailList(s, mode){
     /* THREE STATES, and the third is a real answer rather than a blank space. */
     : inquiry
     ? `<p class="lead">A quick confidential inquiry asks for no signature. After the first conversation, send the
-        formal intake from Prepare &amp; Send Client Intake.</p>
-       ${ME.role === "admin" ? `<button class="btn sm ghost" data-act="ciNew">Prepare &amp; Send Client Intake</button>` : ""}`
+        formal intake from Contract Send.</p>
+       ${ME.role === "admin" ? `<button class="btn sm ghost" data-act="ciNew">Contract Send</button>` : ""}`
     : `<p class="lead">Nothing was signed on this submission.</p>`}
   ${assocSheetHtml()}`;
 }
@@ -35130,6 +35265,10 @@ document.addEventListener("click", ev => {
   else if(act === "ciCancel"){ CI_FORM = null; CI_PREVIEW = null; paint(); }
   else if(act === "ciDone"){ CI_SENT = null; CI_PREVIEW = null; CI_MSG = ""; CI_ERR = ""; paint(); }
   else if(act === "ciPreview"){ ciPreviewOpen(el.dataset.id || ""); }
+  else if(act === "ciPaper"){
+    const terms = CI_PREVIEW?.terms;
+    if(terms?.client_authorization) ciDownload(ciFillablePdf(terms),"Private-Client-Intake.pdf");
+  }
   else if(act === "ciPreviewClose"){ CI_PREVIEW = null; paint(); }
   /* TEXT CLIENT IS A REAL LINK: the phone's messaging app opens from the
      `sms:` href itself, so nothing is prevented here. The note that the
@@ -36407,10 +36546,11 @@ document.addEventListener("change", ev => {
   }
   const act = ev.target.dataset ? ev.target.dataset.actChange : "";
   if(act) srActed();
-  if(act === "ciChoice"){ ciCollect(); if(CI_FORM){ CI_FORM.choice = ev.target.value; CI_FORM.err = ""; } CI_PREVIEW = null; paint(); return; }
+  if(act === "ciHours"){ ciChanged(); CI_FORM.min_hours = ev.target.value; ciCollect(); return; }
+  if(act === "ciChoice"){ ciChanged(); ciCollect(); if(CI_FORM){ CI_FORM.choice = ev.target.value; CI_FORM.err = ""; } CI_PREVIEW = null; paint(); return; }
   if(act === "ciCollectChk"){ ciCollect(); return; }
-  if(act === "ciPayChk"){ ciCollect(); if(CI_FORM){ CI_FORM.pay = ev.target.checked; CI_FORM.err = ""; } paint(); return; }
-  if(act === "ciPayM"){ ciCollect(); if(CI_FORM){ CI_FORM.payM = ev.target.value; } paint(); return; }
+  if(act === "ciPayChk"){ ciChanged(); ciCollect(); if(CI_FORM){ CI_FORM.pay = ev.target.checked; CI_FORM.err = ""; } paint(); return; }
+  if(act === "ciPayM"){ ciChanged(); ciCollect(); if(CI_FORM){ CI_FORM.payM = ev.target.value; } paint(); return; }
   if(act === "poChoice"){ if(PO){ PO.choice = ev.target.value; PO.note = ""; poCompose(); } return; }
   if(act === "poRet"){ if(PO){ PO.inclRet = ev.target.checked; PO.note = ""; poCompose(); } return; }
   if(act === "poLink"){ if(PO){ PO.linkId = ev.target.value; const l = PO.linkId ? ciLinkById(PO.linkId) : null;
@@ -36456,7 +36596,7 @@ document.addEventListener("input", ev => {
   /* Unit 17 — the reason boxes and the date survive async repaints (loadCloseout
      resolving, a retention write returning) without the box being rebuilt mid-word. */
   if(din === "retDraft"){ RTN_DRAFT[ev.target.id] = ev.target.value; return; }
-  if(din === "ciCollect"){ ciCollect(); return; }
+  if(din === "ciCollect"){ ciChanged(); ciCollect(); return; }
   if(din === "ciSearch"){ CI_Q = ev.target.value; paint(); return; }
   /* A typed retainer makes the shown message stale at once — Text and Copy
      stand down until the Worker has composed it again. */

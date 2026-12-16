@@ -245,25 +245,47 @@ function bestTimeSection(){
 }
 
 function termsBlock(t){
-  return `<div class="terms">${t.lines.map(l => `<div class="row${l.term ? " term" : ""}">
+  return `<div class="terms">${t.lines.concat(t.private_rate_details || []).map(l => `<div class="row${l.term ? " term" : ""}">
       <div class="lbl">${esc(l.label)}</div>
-      <div class="val">${esc(l.value)}</div>
+      ${l.value ? `<div class="val">${esc(l.value)}</div>` : ""}
       ${l.note ? `<small class="note">${esc(l.note)}</small>` : ""}</div>`).join("")}</div>`;
 }
 
+function contractLocation(){
+  const mode = v("start_mode");
+  if(mode === "unknown") return "Address unknown. Please confirm with me before scheduling.";
+  if(mode === "none" && v("investigation_type") !== "surveillance") return "No surveillance requested";
+  const parts = ["start_street","start_city","start_state"].map(k => v(k).trim());
+  return mode === "address" && parts.every(Boolean) ? parts.join(", ") : "";
+}
+function locationFields(){
+  const options = [{value:"address",label:"I know the starting address"},
+    {value:"unknown",label:"I need help confirming the address"}];
+  if(v("investigation_type") !== "surveillance") options.push({value:"none",label:"I am not requesting surveillance"});
+  return `<h2 class="sub">Where should surveillance begin?${REQ}</h2>
+    <p class="lead">Enter the place you expect the person to be at the requested time. Use your own address only if surveillance should begin there.</p>
+    ${radios("start_mode",options)}
+    ${v("start_mode") === "address" ? `
+      ${field("start_street","Street address and unit, if any",{opt:false,auto:"off"})}
+      ${field("start_city","City or town",{opt:false,auto:"off"})}
+      ${field("start_state","State (ZIP optional)",{opt:false,auto:"off"})}
+      <label class="chk"><input type="checkbox" data-k="start_confirm" ${S.val.start_confirm ? "checked" : ""}>
+        <span>I confirm this is where surveillance should start.${REQ}</span></label>` : ""}
+    ${v("start_mode")==="unknown" ? '<p class="lead">Give any partial address or landmark in the notes below. The office will need to confirm the location.</p>' : ""}`;
+}
 function stepHtml(){
   const t = S.data.terms;
   const key = STEPS[S.step][0];
   if(key === "client") return `
-    <p class="lead">Thank you for choosing Always Precise Investigations. This form takes a few
-      minutes. Anything you don't know can be left blank.</p>
+    <p class="lead">Complete the items marked with an asterisk. Review the terms before you sign.</p>
+    ${t.client_authorization ? `<details class="accepted"><summary><b>View your retainer and billing terms</b></summary>${termsBlock(t)}</details>` : ""}
     ${field("full_name", "Full legal name", { opt: false, auto: "name" })}
     ${field("preferred_name", "Preferred name", { auto: "nickname" })}
     <div class="two">
       ${field("phone", "Phone", { type: "tel", auto: "tel", hint: "A phone or an email is needed so we can reach you." })}
       ${field("email", "Email", { type: "email", auto: "email" })}
     </div>
-    ${field("address", "Address", { auto: "street-address" })}
+    ${field("address", "Your mailing address", { auto: "street-address", hint:"For your contact record only. We ask where to begin in Scheduling." })}
     ${bestTimeSection()}`;
   if(key === "type") return `
     <p class="lead">Choose the one that fits best.</p>
@@ -276,7 +298,7 @@ function stepHtml(){
     <p class="lead">Tell us what you know about the person involved. Leave anything you don't know.</p>
     ${field("subject_name", "Subject name")}${unknownBox("subject_name")}
     ${field("subject_age", "Approximate age or date of birth")}${unknownBox("subject_age")}
-    ${field("subject_address", "Known address")}${unknownBox("subject_address")}
+    ${field("subject_address", "Subject’s home or last known address", {auto:"off"})}${unknownBox("subject_address")}
     <div class="two">${field("subject_phone", "Subject phone")}${field("subject_email", "Subject email")}</div>
     ${field("subject_workplace", "Workplace")}${unknownBox("subject_workplace")}
     ${field("subject_locations", "Other known locations", { area: true, hint: "Places the subject is known to go." })}
@@ -295,10 +317,10 @@ function stepHtml(){
     ${field("known_schedule", "Known schedules and routines", { area: true })}
     ${field("other_info", "Important people, vehicles, locations or other information", { area: true })}`;
   if(key === "schedule") return `
+    ${t.client_authorization ? locationFields() : field("start_location","Where should the investigation begin?",{auto:"off",hint:"Include street, unit, city and state."})}
     ${field("start_date", "Requested start date", { type: "date" })}
     ${field("preferred_times", "Preferred surveillance dates and times", { area: true })}
-    ${field("start_location", "Starting location")}
-    ${field("safety_notes", "Access, parking and safety notes", { area: true })}
+    ${field("safety_notes", "Location details, access, parking and safety notes", { area: true })}
     <h2 class="sub">Urgency${OPT}</h2>
     ${radios("urgency", S.data.urgency)}`;
   if(key === "terms") return `
@@ -315,6 +337,8 @@ function stepHtml(){
     <p class="lead">Please review the terms you are accepting, then sign below them.</p>
     <div class="accepted" id="accepted-terms"><b>Terms you are accepting</b>
       ${termsBlock(t)}<div class="cond" style="margin:0">${esc(t.conditions)}</div></div>
+    ${t.client_authorization ? `<div class="accepted" style="overflow-wrap:anywhere"><b>Surveillance starting location</b><br>${esc(contractLocation())}</div>
+    <p>${esc(t.client_authorization)}</p>` : ""}
     <h2 class="sub">Authorization</h2>
     <ul class="auth">${t.authorization.map(a => `<li>${esc(a)}</li>`).join("")}</ul>
     <label class="chk"><input type="checkbox" id="agree" data-k="agree" ${S.val.agree ? "checked" : ""}>
@@ -386,6 +410,11 @@ function stepProblem(){
   }
   if(key === "type" && !v("investigation_type")) return "Please choose the type of investigation.";
   if(key === "objective" && !v("objective").trim()) return "Please describe what you would like the investigation to establish.";
+  if(key === "schedule" && S.data.terms.client_authorization){
+    if(!contractLocation()) return "Choose a starting location and enter the street, city and state, or select the help option.";
+    if(v("start_mode")==="address" && !S.val.start_confirm) return "Please confirm the surveillance starting address.";
+    if(v("start_mode")==="address" && (v("start_street").length>150 || v("start_city").length>80 || v("start_state").length>32)) return "Shorten the address and put additional directions in the notes.";
+  }
   if(key === "terms" && !S.val.terms_acknowledged) return "Please confirm that you have reviewed the retainer and payment terms.";
   if(key === "sign"){
     if(!S.val.agree) return "Please check the box to agree to the authorization.";
@@ -421,6 +450,12 @@ async function submit(){
   const body = { ...S.val, unknown: [...S.unknown], attempt: ATTEMPT, terms_hash: S.data.terms_hash,
                  terms_acknowledged: Boolean(S.val.terms_acknowledged), agree: Boolean(S.val.agree),
                  signature: S.sig };
+  if(S.data.terms.client_authorization){
+    delete body.start_location;
+    if(body.start_mode !== "address"){
+      for(const k of ["start_street","start_city","start_state","start_confirm"]) delete body[k];
+    }
+  }
   let res, j = {};
   try{
     res = await fetch(API + TOKEN + "/submit", { method: "POST", credentials: "omit",
@@ -452,6 +487,10 @@ function showMessage(title, text, payment){
 /* ---------------------------------------------------------------- events */
 document.addEventListener("input", (e) => {
   const k = e.target.dataset.k;
+  if(["start_street","start_city","start_state"].includes(k)){
+    S.val.start_confirm = false;
+    document.querySelector('[data-k="start_confirm"]').checked = false;
+  }
   if(k && e.target.type !== "checkbox" && e.target.type !== "radio"){ S.val[k] = e.target.value; saveDraft(); }
 });
 document.addEventListener("change", (e) => {
@@ -463,7 +502,9 @@ document.addEventListener("change", (e) => {
   }
   const k = t.dataset.k; if(!k) return;
   if(t.type === "checkbox"){ S.val[k] = t.checked; saveDraft(); return; }
-  if(t.type === "radio"){ S.val[k] = t.value; saveDraft(); paint(false); return; }
+  if(t.type === "radio"){
+    if(k==="start_mode" || k==="investigation_type") S.val.start_confirm = false;
+    S.val[k] = t.value; saveDraft(); paint(false); return; }
   S.val[k] = t.value; saveDraft();
 });
 document.addEventListener("click", (e) => {
@@ -503,6 +544,7 @@ async function start(){
   /* A previously acknowledged step does not carry over a terms change. */
   S.val.terms_acknowledged = false; S.val.agree = false;
   if(S.step > 6) S.step = 6;
+  if(j.terms.client_authorization && S.step > 5 && (!contractLocation() || (v("start_mode")==="address" && !S.val.start_confirm))) S.step = 5;
   paint(false);
 }
 start();
