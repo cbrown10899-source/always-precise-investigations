@@ -24812,12 +24812,37 @@ async function cilMake(env, admin, body) {
 }
 const cilTok = link => new URL(link.url).hash.replace('#k=', '');
 
+section('Contract Send uses the confirmed office record');
+{
+  const {env,admin} = await cilSetup();
+  const {options} = await jsonOf(await call(env, '/client-intakes', {cookie:admin}));
+  const data = {contract_version:options.contract_version, retainer_choice:'2000', non_refundable:'815.25', min_hours:6};
+  const bad = await cilMake(env, admin, {...data,min_hours:7});
+  ok('unlisted daily minimum refused', bad.j.code === 'bad_min_hours');
+  const preview = await jsonOf(await call(env,'/client-intakes/preview',{method:'POST',cookie:admin,body:data}));
+  const {j} = await cilMake(env,admin,data);
+  const url = '/client-intake/' + cilTok(j.link);
+  const rd = await jsonOf(await call(env,url));
+  ok('preview matches the secure link and includes the private rate sheet', rd.terms.min_hours === 6
+    && rd.terms.private_rate_details.length === 2 && JSON.stringify(rd.terms) === JSON.stringify(preview.terms));
+  const submit = extra => call(env,url+'/submit',{method:'POST',body:cilClientBody(rd,extra)});
+  for(const fields of [{address:'1 Mailing Dr'}, {start_mode:'address',start_street:'One',start_confirm:true},
+    {start_mode:'none',investigation_type:'surveillance'}]){
+    ok('missing or ambiguous starting point rejected', (await jsonOf(await submit(fields))).code === 'start_required');
+  }
+  await submit({start_mode:'unknown',start_location:'Forged location',retainer_cents:1,nonref_cents:0,min_hours:8});
+  const actual = await jsonOf(await call(env,'/client-intakes/'+j.link.id,{cookie:admin}));
+  ok('client cannot overwrite office terms or supply a stale address', actual.accepted_terms.retainer === '$2,000.00'
+    && actual.accepted_terms.non_refundable === '$815.25' && actual.accepted_terms.min_hours === 6
+    && actual.submission.payload.client_intake.start_location.startsWith('Address unknown'));
+}
+
 section('Client intake links: the retainers are offered, and the non-refundable amount is typed');
 {
   const { env, admin } = await cilSetup();
   const list = await jsonOf(await call(env, '/client-intakes', { cookie: admin }));
-  ok('the option list is the seven owner presets, in order, with no non-refundable figure attached',
-     JSON.stringify(list.options.presets.map(p => p.retainer_cents / 100)) === JSON.stringify([1600, 2000, 2400, 2800, 3200, 3600, 4000])
+  ok('the option list includes the paper form presets, in order, with no non-refundable figure attached',
+     JSON.stringify(list.options.presets.map(p => p.retainer_cents / 100)) === JSON.stringify([1500, 1600, 2000, 2400, 2800, 3000, 3200, 3600, 4000])
      && list.options.presets.every(p => !('non_refundable' in p) && !('nonref_cents' in p)),
      JSON.stringify(list.options && list.options.presets));
   ok('the rate and minimum are the private standard: $100/hr, 4 hours',
@@ -24843,7 +24868,7 @@ section('Client intake links: the retainers are offered, and the non-refundable 
   }
   r = await cilMake(env, admin, { retainer_choice: '2000', non_refundable: '$1,250.50' });
   ok('a typed "$1,250.50" is read as 125050 cents', r.res.status === 201 && r.j.link.nonref_cents === 125050 && r.j.link.non_refundable === '$1,250.50');
-  const bad = await cilMake(env, admin, { retainer_choice: '1500' });
+  const bad = await cilMake(env, admin, { retainer_choice: '1550' });
   ok('a retainer that is not one of the presets is refused by name', bad.res.status === 400 && bad.j.code === 'bad_retainer_choice');
   const none = await cilMake(env, admin, { retainer_choice: undefined });
   ok('no retainer choice at all is refused', none.res.status === 400 && none.j.code === 'bad_retainer_choice');

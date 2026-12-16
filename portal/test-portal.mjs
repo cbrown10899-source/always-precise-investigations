@@ -8841,7 +8841,7 @@ section('Timestamp video is reachable without opening a case');
      day's six, the phone's seven, and now one strip carrying the owner's seven
      at every width — and each time it stayed EXACT and by ACT, so a duplicate
      door or a stray addition fails rather than accumulating. */
-  /* EIGHT, BY THE OWNER'S REQUEST (2026-11-04): Prepare & Send Client Intake
+  /* EIGHT, BY THE OWNER'S REQUEST (2026-11-04): Contract Send
      joined as the second card. Re-pinned exactly, the creep guard's rule. */
   ok("and the row is exactly the owner's eight doors, no creep",
      JSON.stringify(tools) === JSON.stringify(
@@ -25761,7 +25761,7 @@ section('The first screen earns its height: drawer handle, tool strip, compact s
      the owner asked for. Both facts are pinned, because "first in the list"
      and "opens the form" are different claims and an edit could satisfy one
      while breaking the other. */
-  /* EIGHT since 2026-11-04 — Prepare & Send Client Intake, second. */
+  /* EIGHT since 2026-11-04 — Contract Send, second. */
   ok("and the phone strip is the owner's eight, Rate Sheet first",
      JSON.stringify(strip.acts) === JSON.stringify(
        ['sheetQuick:', 'ciNew:', 'tab:newlead', 'nlKind:consumer', 'tab:leads',
@@ -27012,7 +27012,7 @@ section('Every art card is a direct launcher, and Back returns to an art Home');
                                     ['newlead', 'newlead', 'New Intake'],
                                     ['priv', 'newlead', 'Private Intake'],
                                     ['leads', 'leads', 'View Intakes'],
-                                    ['cintake', 'cintakes', 'Prepare & Send Client Intake']]) {
+                                    ['cintake', 'cintakes', 'Contract Send']]) {
       const r = await land(qt, tab);
       ok(`${w}: ${label} lands on its own screen with NO second launcher above it`,
          r.tab === tab && r.strip === 0 && r.ovf === 0, JSON.stringify(r));
@@ -27225,7 +27225,7 @@ section('Every direct-launch destination has a visible way back, at the tap floo
     for (const [qt, label, tab] of [['newlead', 'New Intake', 'newlead'],
                                     ['priv', 'Private Intake', 'newlead'],
                                     ['leads', 'View Intakes', 'leads'],
-                                    ['cintake', 'Prepare & Send Client Intake', 'cintakes']]) {
+                                    ['cintake', 'Contract Send', 'cintakes']]) {
       await page.evaluate(() => { SHEET_WIZ = null; NL = null; VIEW = 'list'; TAB = 'dashboard'; paint(); });
       await page.waitForTimeout(400);
       await page.locator(`.qtapp[data-qt="${qt}"]`).click();
@@ -27950,7 +27950,7 @@ section('The hybrid pass: seven art cards on Home, and nothing else touched');
     allUiart: [...document.querySelectorAll('.uiart')].length,
     wideHasArt: !!document.querySelector('.uiwide.has-art'),
   }));
-  /* Eight Home cards, seven photographs: Prepare & Send Client Intake has its
+  /* Eight Home cards, seven photographs: Contract Send has its
      ground and no asset yet — the art-less state the scrim rule exists for. */
   ok('all seven photographed Home cards claim their photograph and paint the scrim over it',
      slot.art === 8 && slot.hasArt === 7 && slot.inlineArt === 7 && slot.scrimOnArt === true,
@@ -28191,7 +28191,7 @@ section("Mobile Home: the owner's quick actions, and a desktop row that did not 
      DUPLICATES of a door on every screen — the bottom navigation and the CEO
      fab respectively — so the height they cost bought nothing. Each of the five
      keeps the door it already had elsewhere; nothing was taken away. */
-  const PHONE = ['Rate Sheet', 'Prepare & Send Client Intake', 'New Intake', 'Private Intake', 'View Intakes',
+  const PHONE = ['Rate Sheet', 'Contract Send', 'New Intake', 'Private Intake', 'View Intakes',
                  'Active Surveillance', 'Timestamp Photo', 'Timestamp Video'];
   const PHONE_MORE = ['Cases', 'Insurance Intake', 'Law Firm Intake',
                       'Reports & Packages', 'Send Payment Options', 'CEO Bot'];
@@ -33762,8 +33762,8 @@ try {
     return c ? { label: c.innerText.replace(/\s+/g, ' '), top: r.top, h: r.height, w: r.width,
       idx: [...c.parentElement.children].indexOf(c) } : null;
   });
-  ok('Home carries Prepare & Send Client Intake as a primary card, second',
-     card && /Prepare & Send Client Intake/.test(card.label) && card.idx === 1, JSON.stringify(card));
+  ok('Home carries Contract Send as a primary card, second',
+     card && /Contract Send/.test(card.label) && card.idx === 1, JSON.stringify(card));
   ok('and it is on the first screen of a phone', card && card.top + 40 < 844 && card.h >= 44, JSON.stringify(card));
   ok('the rail names the screen: Client Intakes',
      await page.locator('.tabs button[data-tab="cintakes"]', { hasText: 'Client Intakes' }).count() === 1);
@@ -33778,13 +33778,27 @@ try {
   /* THE NON-REFUNDABLE AMOUNT IS TYPED, NEVER CALCULATED (owner, final
      revision 2026-11-04). Choosing a retainer fills nothing in. */
   const presets = await page.evaluate(() => CI.options.presets.map(p => [p.value, p.retainer]));
-  ok('the seven presets are offered, retainer only', presets.length === 7 && presets[0][0] === '1600' && presets[6][0] === '4000'
+  ok('the paper and existing presets are offered, retainer only', presets.length === 9 && presets[0][0] === '1500' && presets[5][0] === '3000' && presets[8][0] === '4000'
      && !/non-refundable/i.test(await page.locator('.ci-choices').innerText()), JSON.stringify(presets));
   await page.locator('input[name="ci_choice"][value="2000"]').check();
   await page.waitForTimeout(100);
   let live = await page.locator('#ci_live').innerText();
   ok('choosing a retainer asks for the non-refundable amount — it does not supply one',
      /Enter the non-refundable amount/.test(live) && !live.includes('1,000') && (await page.locator('#ci_nr').inputValue()) === '', live);
+  await page.locator('#ci_nr').fill('615.25');
+  await page.locator('#ci_confirm').check();
+  await page.locator('#ci_hours').selectOption('6');
+  ok('changing minimum hours invalidates confirmation', !(await page.locator('#ci_confirm').isChecked()));
+  await page.locator('[data-act="ciPreview"]').first().click();
+  await page.waitForSelector('#ci-prev');
+  const [paper] = await Promise.all([page.waitForEvent('download'),page.locator('[data-act="ciPaper"]').click()]);
+  const pdf = fs.readFileSync(await paper.path(),'latin1');
+  ok('the two-page form marks the chosen retainer and limits editing to client fields',
+    pdf.includes('/AcroForm') && pdf.includes('/Count 2') && pdf.includes('/T (start_street)')
+    && pdf.includes('([X]) Tj ET\n') && pdf.includes('($2,000)') && pdf.includes('6-HOUR MINIMUM')
+    && pdf.includes('NON-REFUNDABLE PORTION: $615.25') && !/\/T \((retainer|received|outstanding|non_refundable)\)/.test(pdf));
+  await page.locator('#ci_hours').selectOption('4');
+  ok('editing terms removes a stale PDF preview', await page.locator('[data-act="ciPaper"]').count() === 0);
   const typed = [['1600', '0'], ['2000', '1000'], ['2400', '750'], ['2800', '2800'], ['3200', '1234.56'], ['3600', '900'], ['4000', '3999.99']];
   for (const [v, nr] of typed) {
     await page.locator(`input[name="ci_choice"][value="${v}"]`).check();
@@ -33925,6 +33939,18 @@ try {
   await cp.locator('#next').click(); await cp.waitForTimeout(100);
   ok('the objective is required', /establish/.test(await cp.locator('#err').innerText()));
   await stepFlow(async () => { await cp.locator('#f_objective').fill('Establish whether the spouse visits 41 Oak Lane.'); });
+  await cp.locator('#next').click();
+  ok('a starting location decision is required', /starting location/.test(await cp.locator('#err').innerText()));
+  await cp.locator('[name="r_start_mode"][value="address"]').check();
+  ok('a subject address never prefills a starting location', await cp.locator('#f_start_street').inputValue() === '');
+  await cp.locator('#f_start_street').fill('25 Sample Lane');
+  await cp.locator('#f_start_city').fill('Bedford');
+  await cp.locator('#f_start_state').fill('VA');
+  await cp.locator('[data-k="start_confirm"]').check();
+  await cp.locator('#f_start_street').fill('27 Sample Lane');
+  ok('a corrected starting point needs fresh confirmation', !(await cp.locator('[data-k="start_confirm"]').isChecked()));
+  await cp.locator('[data-k="start_confirm"]').check();
+  await over('schedule');
   await stepFlow(async () => { await cp.locator('#f_start_date').fill('2026-12-01'); });
   ok('step 7 is the retainer & payment terms', await cp.locator('[data-step="terms"]').count() === 1);
   const terms = await cp.locator('.terms').innerText();
@@ -33939,6 +33965,7 @@ try {
   ok('the terms must be acknowledged before signing', /reviewed the retainer/.test(await cp.locator('#err').innerText()));
   await stepFlow(async () => { await cp.locator('#ack').check(); });
   ok('step 8 is the authorization & signature', await cp.locator('[data-step="sign"]').count() === 1);
+  ok('the client sees the starting location above the signature', (await cp.locator('#app').innerText()).includes('27 Sample Lane, Bedford, VA'));
   await over('sign');
   const geo = await cp.evaluate(() => {
     const sig = document.getElementById('sigwrap').getBoundingClientRect();
@@ -34004,6 +34031,7 @@ try {
       sigAfter: sig ? !!(d.querySelector('h3:nth-of-type(7)').compareDocumentPosition(sig) & Node.DOCUMENT_POSITION_FOLLOWING) : false,
       sigLoaded: sig ? sig.naturalWidth > 0 : false };
   });
+  ok('the starting point survives signing', doc.t.includes('27 Sample Lane, Bedford, VA'));
   ok('the completed document holds every section', ['1. Client information', '3. Subject information', '4. Vehicle information',
     '6. Scheduling'].every(h => doc.t.includes(h)) && doc.t.includes('Not known to the client') && doc.t.includes('Toyota'));
   ok('and the signature comes after every financial term', doc.terms > 0 && doc.auth > doc.terms && doc.sigAfter && doc.sigLoaded,
@@ -34130,6 +34158,7 @@ try {
   await page.locator('#wiz_ret').selectOption('custom');
   await page.waitForTimeout(200);
   await page.locator('#wiz_retc').fill('2400');
+  await page.locator('#wiz_mh').selectOption('8');
   await page.locator('[data-act="ciFromWiz"]').click();
   await page.waitForSelector('#ci-form', { timeout: 8000 });
   await page.waitForFunction(() => CI.state === 'ok');
@@ -34143,6 +34172,7 @@ try {
   ok('it lands on the prepare form with the wizard closed', f.tab === 'cintakes' && !f.wiz, JSON.stringify(f).slice(0, 200));
   ok('the client\'s name, phone and email came across', f.name === 'Casey Carryover'
      && f.phone === '(434) 555-0177' && f.email === 'casey@example.com', JSON.stringify(f));
+  ok('the chosen minimum is carried over with the retainer', String(f.min_hours) === '8' && await page.locator('#ci_hours').inputValue() === '8');
   ok('a carried retainer that is one of the presets is shown as that preset', f.checked === '2400' && f.choice === '2400');
   ok('and no non-refundable amount was invented — the form asks for it',
      f.nrBox === '' && /Enter the non-refundable amount/.test(f.live) && f.said, f.live);
@@ -34310,7 +34340,10 @@ try {
   await cp.locator('input[name="r_investigation_type"][value="domestic"]').check(); await cp.waitForTimeout(100);
   await next(); await next(); await next();
   await cp.locator('#f_objective').fill('Establish where the subject goes after work.');
-  await next(); await next();
+  await next();
+  await cp.locator('[name="r_start_mode"][value="unknown"]').check();
+  await next();
+  ok('an unknown address can be explicitly flagged for follow-up', await cp.locator('[data-step="terms"]').count() === 1);
   ok('the terms step says the payment options come after signing', await cp.locator('#paylater').count() === 1);
   ok('and shows no payment button before the client has signed', await cp.locator('#payopts').count() === 0);
   await cp.locator('#ack').check();

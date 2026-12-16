@@ -18305,10 +18305,13 @@ async function handleBootstrap(request, env) {
    typed, validated — a dollar amount, zero or more, no more than the retainer
    — and stored exactly. A link cannot be created without it. Money is integer
    cents throughout, parsed from strings, so no float touches a figure. */
-const CLIENT_INTAKE_PRESETS = [1600, 2000, 2400, 2800, 3200, 3600, 4000];   // whole dollars
+const CLIENT_INTAKE_PRESETS = [1500, 1600, 2000, 2400, 2800, 3000, 3200, 3600, 4000];   // whole dollars
 const CLIENT_INTAKE_MAX_CENTS = 100_000_000;     // $1,000,000 — a typo guard, not a policy
 const CLIENT_INTAKE_LINK_DAYS = 30;
 const CLIENT_INTAKE_TERMS_VERSION = 'private-client-intake-2026-11-04';
+// Existing links retain their original terms, hash and submission rules.
+const CONTRACT_VERSION = 'private-client-contract-2026-12-15';
+const CONTRACT_AUTH = 'I confirm that the information I provided is accurate to the best of my knowledge and that I am authorized to request the investigative services described above. I understand that submitting this intake does not by itself mean Always Precise Investigations has accepted the matter or begun work. Scope, availability, rates, retainer, and any required authorization will be confirmed before services begin. I understand that investigative services are performed only as permitted by applicable law and professional licensing requirements.';
 const CLIENT_INTAKE_TYPES = [
   ['surveillance', 'Surveillance'], ['domestic', 'Domestic / Infidelity'],
   ['custody', 'Custody / Family Matter'], ['locate', 'Person Locate'],
@@ -18410,6 +18413,14 @@ function clientIntakeTerms(r) {
   const ret = m(r.retainer_cents), nr = m(r.nonref_cents), mh = Number(r.min_hours);
   return {
     version: r.terms_version,
+    ...(r.terms_version === CONTRACT_VERSION ? {
+      // All amounts come from this link. Only the two non-price policy
+      // paragraphs come from the private rate sheet.
+      private_rate_details: rateSheets(r.retainer_cents / 100).find(s => s.id === 'private_retainer')
+        .lines.filter(l => ['Straightforward billing', 'Outside our normal service area'].includes(l.label))
+        .map(({label, note}) => ({label, note})),
+      client_authorization: CONTRACT_AUTH,
+    } : {}),
     retainer: ret, non_refundable: nr, hourly: `${hr}/hr`, min_hours: mh,
     lines: [
       { label: 'Retainer', value: ret,
@@ -18717,6 +18728,7 @@ function cilOptions() {
       value: String(d), retainer: centsMoney(d * 100), retainer_cents: d * 100,
     })),
     hourly_cents: PERSONAL.hourly * 100, min_hours: PERSONAL.minHours,
+    contract_version: CONTRACT_VERSION, min_hours_choices: MIN_HOURS_CHOICES,
     link_days: CLIENT_INTAKE_LINK_DAYS, max_cents: CLIENT_INTAKE_MAX_CENTS,
   };
 }
@@ -18730,8 +18742,9 @@ async function cilPreview(request, env) {
   const n = clientIntakeNonRefundable(b, r.retainer_cents);
   if (n.error) return json({ error: n.error, code: n.code }, 400);
   Object.assign(r, n);
-  const terms = clientIntakeTerms({ ...r, hourly_cents: PERSONAL.hourly * 100,
-    min_hours: PERSONAL.minHours, terms_version: CLIENT_INTAKE_TERMS_VERSION });
+  const plan = cilPlan(b);
+  if (plan.error) return json(plan, 400);
+  const terms = clientIntakeTerms({ ...r, hourly_cents: PERSONAL.hourly * 100, ...plan });
   return json({ ok: true, retainer_cents: r.retainer_cents, nonref_cents: r.nonref_cents, terms });
 }
 
@@ -18740,9 +18753,18 @@ async function cilPreview(request, env) {
    client can ever be sent them — and once a link exists its terms are locked:
    changing them is a revoke and a fresh intake, never an edit underneath a
    link the client may already have open. */
+function cilPlan(b) {
+  if (!b.contract_version) return { min_hours: PERSONAL.minHours, terms_version: CLIENT_INTAKE_TERMS_VERSION };
+  if (b.contract_version !== CONTRACT_VERSION) return { error: 'Refresh the contract form and review the terms again.', code: 'contract_version' };
+  const mh = minHoursFor(b.min_hours);
+  if (mh.error) return mh;
+  return { min_hours: mh.hours, terms_version: CONTRACT_VERSION };
+}
 async function cilSave(request, env, user, id) {
   if (await cilMissing(env)) return json({ error: CIL_SETUP, code: 'schema_missing' }, 503);
   const b = await readJson(request);
+  const plan = cilPlan(b);
+  if (plan.error) return json(plan, 400);
   const f = cilClientFields(b);
   if (f.error) return json({ error: f.error, code: f.code }, 400);
   const draft = b.draft === true;
@@ -18771,7 +18793,7 @@ async function cilSave(request, env, user, id) {
          link_created_at, expires_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(id, token, f.name, f.phone, f.email || null, f.choice, f.retainer_cents, f.nonref_cents,
-        PERSONAL.hourly * 100, PERSONAL.minHours, CLIENT_INTAKE_TERMS_VERSION,
+        PERSONAL.hourly * 100, plan.min_hours, plan.terms_version,
         draft ? null : user.id, draft ? null : now, user.id, now, now,
         draft ? null : now, expires).run();
     await cilEvent(env, id, draft ? 'draft_saved' : 'link_created',
@@ -18794,7 +18816,7 @@ async function cilSave(request, env, user, id) {
        link_created_at = ?, expires_at = ?
      WHERE id = ? AND token IS NULL AND revoked_at IS NULL`)
     .bind(token, f.name, f.phone, f.email || null, f.choice, f.retainer_cents, f.nonref_cents,
-      PERSONAL.hourly * 100, PERSONAL.minHours, CLIENT_INTAKE_TERMS_VERSION,
+      PERSONAL.hourly * 100, plan.min_hours, plan.terms_version,
       draft ? null : user.id, draft ? null : now, now, draft ? null : now, expires, id).run();
   if (!r.meta || !r.meta.changes) {
     return json({ error: 'This intake already has a link, so its terms are fixed.', code: 'terms_locked' }, 409);
@@ -19035,7 +19057,7 @@ async function cilPublicRead(env, token) {
    subject is required — a client often does not know — and a field the client
    marked "I don't know" carries `<field>_status: 'unknown'` beside an EMPTY
    value (the INTAKE-NA rule: never a placeholder in a data field). */
-function cilSubmittedFields(b) {
+function cilSubmittedFields(b, contract) {
   const t = (k, n = 300) => cilText(b[k], n);
   const long = k => cilText(b[k], 4000);
   const f = {
@@ -19087,6 +19109,21 @@ function cilSubmittedFields(b) {
   if (!f.objective) {
     return { error: 'Please describe what you would like the investigation to establish.',
              code: 'objective_required' };
+  }
+  if (contract) {
+    // Do not infer a start from the contact or subject record.
+    const mode = t('start_mode', 20);
+    const street = t('start_street', 150), city = t('start_city', 80), state = t('start_state', 32);
+    if (mode === 'address' && street && city && state && b.start_confirm === true) {
+      f.start_location = [street, city, state].join(', ');
+    } else if (mode === 'unknown') {
+      f.start_location = 'Address unknown - confirm with client before scheduling';
+    } else if (mode === 'none' && f.investigation_type !== 'surveillance') {
+      f.start_location = 'No surveillance requested';
+    } else {
+      return { error: 'Confirm where surveillance should begin or mark the address unknown.', code: 'start_required' };
+    }
+    f.start_mode = mode;
   }
   if (f.start_date && !/^\d{4}-\d{2}-\d{2}$/.test(f.start_date)) f.start_date = '';
   if (f.urgency && !CLIENT_INTAKE_URGENCY.some(([v]) => v === f.urgency)) f.urgency = '';
@@ -19199,7 +19236,7 @@ async function cilPublicSubmit(request, env, token) {
   if (b.agree !== true) {
     return json({ error: 'Please check the box to agree to the authorization.', code: 'agree_required' }, 400);
   }
-  const v = cilSubmittedFields(b);
+  const v = cilSubmittedFields(b, row.terms_version === CONTRACT_VERSION);
   if (v.error) return json({ error: v.error, code: v.code }, 400);
   const signedName = cilText(b.signed_name, 120);
   if (!signedName) return json({ error: 'Please type your full name to sign.', code: 'signed_name_required' }, 400);
