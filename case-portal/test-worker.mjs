@@ -24837,6 +24837,35 @@ section('Contract Send uses the confirmed office record');
     && actual.submission.payload.client_intake.start_location.startsWith('Address unknown'));
 }
 
+section('Contract Send: the hourly rate is set per client, signed, and billed');
+{
+  const { env, admin } = await cilSetup();
+  const o = (await jsonOf(await call(env, '/client-intakes', { cookie: admin }))).options;
+  const base = { contract_version: o.contract_version, retainer_choice: '2000', non_refundable: '1000', min_hours: 4 };
+  for (const bad of ['0', '-5', 'abc', '1000.01', '10.005']) {
+    const r = await cilMake(env, admin, { ...base, hourly_rate: bad });
+    ok(`hourly rate "${bad}" is refused by name`, r.res.status === 400 && r.j.code === 'bad_hourly_rate', JSON.stringify(r.j));
+  }
+  const std = await cilMake(env, admin, { ...base, hourly_rate: '' });
+  ok('a blank rate is the standard rate', std.j.link && std.j.link.hourly_cents === 10000, JSON.stringify(std.j));
+  const sign = async link => {
+    const url = '/client-intake/' + link.url.split(/[#?=\/]/).pop();
+    const rd = await jsonOf(await call(env, url));
+    const done = await jsonOf(await call(env, url + '/submit', { method: 'POST',
+      body: cilClientBody(rd, { start_mode: 'unknown', hourly_rate: '1' }) }));
+    return { rd, done, auth: (await jsonOf(await call(env, '/cases/' + done.case_no + '/workspace', { cookie: admin }))).authorization };
+  };
+  const { j } = await cilMake(env, admin, { ...base, hourly_rate: '125' });
+  const c = await sign(j.link);
+  ok('the client reads the rate the office set', c.rd.terms && c.rd.terms.hourly === '$125/hr'
+     && /\$125 per hour/.test(c.rd.terms.acknowledgment), JSON.stringify(c.rd).slice(0, 200));
+  ok('and the new case is billed at the rate that was signed, not one the client posts',
+     c.auth && c.auth.billed_at_rate === 125 && c.auth.case_rate_set === true, JSON.stringify(c.auth || c.done).slice(0, 300));
+  const s = await sign(std.j.link);
+  ok('a standard contract leaves the case on the standard rate',
+     s.auth && s.auth.billed_at_rate === 100 && s.auth.case_rate_set === false, JSON.stringify(s.auth || s.done).slice(0, 300));
+}
+
 section('Client intake links: the retainers are offered, and the non-refundable amount is typed');
 {
   const { env, admin } = await cilSetup();
