@@ -22176,6 +22176,32 @@ section('The exact document that was sent, and what the client signed');
   ok('and no body in the list — a list does not carry three copies of an email',
      !('body_text' in cd.documents[0]) && !('body_html' in cd.documents[0]));
 
+  /* ---- 7b. A SHEET SENT ON AN EXISTING CASE, SIGNED THROUGH ITS OWN DOOR.
+     The intake page mints a NEW request number, so the acceptance is filed
+     under that number while the document stays on the case it was sent for.
+     Reading acceptances by case number alone said "not linked" about a sheet
+     the client had signed. ---- */
+  const late = await jsonOf(await call(env, '/sheets/private_retainer/email', {
+    method: 'POST', cookie: admin,
+    body: { to: 'vanessa@example.com', case_no: 'API-DOC-2', include_intake: true,
+            attempt_key: 'att-doc-late' } }));
+  const lateRead = async () => ((await jsonOf(await call(env, '/cases/API-DOC-2/documents',
+    { cookie: admin }))).documents || []).find(d => d.doc_id === late.doc_id);
+  const unsignedRow = await lateRead();
+  ok('a sheet sent after the intake was signed does not borrow that signature',
+     !!unsignedRow && unsignedRow.accepted === null, JSON.stringify(unsignedRow || late).slice(0, 200));
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAA==';
+  await ingest(env, { case_no: 'API-DOC-2B', client_name: 'Vanessa Hart',
+    client_email: 'vanessa@example.com', objective: 'Another matter',
+    signed_name: 'Vanessa Hart', signature: PNG, doc_ref: late.doc_id });
+  const signedRow = await lateRead();
+  ok('signed through its own door, it reads as signed on the case it was sent for',
+     !!(signedRow && signedRow.accepted && signedRow.accepted.signed_name === 'Vanessa Hart'),
+     JSON.stringify(signedRow || {}).slice(0, 300));
+  ok('with the drawn signature and the submission it came in on',
+     !!(signedRow && signedRow.accepted && signedRow.accepted.signature === PNG
+        && signedRow.accepted.case_no === 'API-DOC-2B'));
+
   /* ---- 8. THE ROLE BOUNDARY. The paying side is admin-only, and a preserved
      document is the paying side in full: the client, the retainer and the
      non-refundable portion are all on it. ---- */

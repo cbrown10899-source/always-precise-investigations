@@ -108,6 +108,16 @@ exactly that, and this project does not do it again.
 stands that the existing signature covers the whole document. What was missing
 was never consent; it was the link.
 
+**The case reads acceptances BY DOCUMENT (owner, 2026-12-15).** The public intake mints a
+new request number, so a sheet sent on an existing case and signed through its own door is
+accepted under a different number. Reading `document_acceptance.case_no` alone told the
+original case "not linked" about a sheet the client had signed. `GET /cases/:no/documents`
+now joins on `doc_id`, and returns that submission's own signature and number. The token is
+still the only link. The intake screen shows the signature under the sheet it covers, says
+"Not signed yet" or "sent without an intake link" otherwise, and after a resend keeps the
+earlier signed sheet visible as covering its own terms only. The record packet still reads
+by case number and is unchanged.
+
 ## D7 — the office copy can fail on its own, and now says so
 
 The Worker had always answered `record_copy` and `record_reason`. The page read
