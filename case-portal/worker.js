@@ -18401,6 +18401,21 @@ function clientIntakeNonRefundable(body, retainerCents, { optional = false } = {
   return { nonref_cents: c };
 }
 
+/* THE HOURLY RATE FOR THIS ONE CLIENT (owner, 2026-12-15). Optional: blank is
+   the standard private rate. A typed rate is validated and refused by name,
+   never replaced with the standard one. */
+const CLIENT_INTAKE_MAX_HOURLY_CENTS = 100_000;   // $1,000/hr — a typo guard, not a policy
+function clientIntakeHourly(body) {
+  const raw = String(body.hourly_rate == null ? '' : body.hourly_rate).trim();
+  if (!raw) return { hourly_cents: PERSONAL.hourly * 100 };
+  const c = parseMoneyCents(raw);
+  if (c === null || c <= 0 || c > CLIENT_INTAKE_MAX_HOURLY_CENTS) {
+    return { error: 'Enter the hourly rate as a dollar amount above zero and up to '
+      + `${centsMoney(CLIENT_INTAKE_MAX_HOURLY_CENTS)}, like 125 or 112.50.`, code: 'bad_hourly_rate' };
+  }
+  return { hourly_cents: c };
+}
+
 /* THE TERMS, AS THE CLIENT READS THEM. Wording follows the private rate
    sheet's own (`rateSheets`, `privateRateLine`, `engagementBlock`) — no new
    financial policy is stated here. What the services agreement says about an
@@ -18727,7 +18742,7 @@ function cilOptions() {
     presets: CLIENT_INTAKE_PRESETS.map(d => ({
       value: String(d), retainer: centsMoney(d * 100), retainer_cents: d * 100,
     })),
-    hourly_cents: PERSONAL.hourly * 100, min_hours: PERSONAL.minHours,
+    hourly_cents: PERSONAL.hourly * 100, min_hours: PERSONAL.minHours, custom_hourly: true,
     contract_version: CONTRACT_VERSION, min_hours_choices: MIN_HOURS_CHOICES,
     link_days: CLIENT_INTAKE_LINK_DAYS, max_cents: CLIENT_INTAKE_MAX_CENTS,
   };
@@ -18744,7 +18759,7 @@ async function cilPreview(request, env) {
   Object.assign(r, n);
   const plan = cilPlan(b);
   if (plan.error) return json(plan, 400);
-  const terms = clientIntakeTerms({ ...r, hourly_cents: PERSONAL.hourly * 100, ...plan });
+  const terms = clientIntakeTerms({ ...r, ...plan });
   return json({ ok: true, retainer_cents: r.retainer_cents, nonref_cents: r.nonref_cents, terms });
 }
 
@@ -18754,11 +18769,14 @@ async function cilPreview(request, env) {
    changing them is a revoke and a fresh intake, never an edit underneath a
    link the client may already have open. */
 function cilPlan(b) {
-  if (!b.contract_version) return { min_hours: PERSONAL.minHours, terms_version: CLIENT_INTAKE_TERMS_VERSION };
+  if (!b.contract_version) return { min_hours: PERSONAL.minHours, hourly_cents: PERSONAL.hourly * 100,
+    terms_version: CLIENT_INTAKE_TERMS_VERSION };
   if (b.contract_version !== CONTRACT_VERSION) return { error: 'Refresh the contract form and review the terms again.', code: 'contract_version' };
   const mh = minHoursFor(b.min_hours);
   if (mh.error) return mh;
-  return { min_hours: mh.hours, terms_version: CONTRACT_VERSION };
+  const hr = clientIntakeHourly(b);
+  if (hr.error) return hr;
+  return { min_hours: mh.hours, hourly_cents: hr.hourly_cents, terms_version: CONTRACT_VERSION };
 }
 async function cilSave(request, env, user, id) {
   if (await cilMissing(env)) return json({ error: CIL_SETUP, code: 'schema_missing' }, 503);
@@ -18793,7 +18811,7 @@ async function cilSave(request, env, user, id) {
          link_created_at, expires_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(id, token, f.name, f.phone, f.email || null, f.choice, f.retainer_cents, f.nonref_cents,
-        PERSONAL.hourly * 100, plan.min_hours, plan.terms_version,
+        plan.hourly_cents, plan.min_hours, plan.terms_version,
         draft ? null : user.id, draft ? null : now, user.id, now, now,
         draft ? null : now, expires).run();
     await cilEvent(env, id, draft ? 'draft_saved' : 'link_created',
@@ -18816,7 +18834,7 @@ async function cilSave(request, env, user, id) {
        link_created_at = ?, expires_at = ?
      WHERE id = ? AND token IS NULL AND revoked_at IS NULL`)
     .bind(token, f.name, f.phone, f.email || null, f.choice, f.retainer_cents, f.nonref_cents,
-      PERSONAL.hourly * 100, plan.min_hours, plan.terms_version,
+      plan.hourly_cents, plan.min_hours, plan.terms_version,
       draft ? null : user.id, draft ? null : now, now, draft ? null : now, expires, id).run();
   if (!r.meta || !r.meta.changes) {
     return json({ error: 'This intake already has a link, so its terms are fixed.', code: 'terms_locked' }, 409);
@@ -19283,6 +19301,15 @@ async function cilPublicSubmit(request, env, token) {
              WHERE id = ? AND case_no = ? AND submit_attempt = ?)
            ON CONFLICT(case_no) DO NOTHING`)
           .bind(caseNo, row.retainer_cents / 100, now, row.id, caseNo, attempt),
+        /* AND SO IS THE HOURLY RATE. A rate that is not the standard one is
+           written to the case's own rate, which the balance already reads —
+           otherwise work signed for at $125 would draw down at $100. */
+        ...(row.hourly_cents !== PERSONAL.hourly * 100 ? [env.DB.prepare(
+          `INSERT INTO case_settings (case_no, client_hourly, updated_at)
+           SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM client_intake_link
+             WHERE id = ? AND case_no = ? AND submit_attempt = ?)
+           ON CONFLICT(case_no) DO NOTHING`)
+          .bind(caseNo, row.hourly_cents / 100, now, row.id, caseNo, attempt)] : []),
         env.DB.prepare(
           `INSERT INTO client_intake_event (link_id, action, detail, actor, at)
            SELECT ?, 'submitted', ?, NULL, ? WHERE EXISTS (SELECT 1 FROM client_intake_link

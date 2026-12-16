@@ -33786,6 +33786,12 @@ try {
   ok('choosing a retainer asks for the non-refundable amount — it does not supply one',
      /Enter the non-refundable amount/.test(live) && !live.includes('1,000') && (await page.locator('#ci_nr').inputValue()) === '', live);
   await page.locator('#ci_nr').fill('615.25');
+  await page.locator('#ci_hourly').fill('0');
+  live = await page.locator('#ci_live').innerText();
+  ok('an hourly rate of zero says why it cannot be used', /hourly rate as a dollar amount/.test(live), live);
+  await page.locator('#ci_hourly').fill('112.50');
+  live = await page.locator('#ci_live').innerText();
+  ok('a rate typed for this client shows in the terms', live.includes('112.50/hr'), live);
   await page.locator('#ci_confirm').check();
   await page.locator('#ci_hours').selectOption('6');
   ok('changing minimum hours invalidates confirmation', !(await page.locator('#ci_confirm').isChecked()));
@@ -33793,11 +33799,18 @@ try {
   await page.waitForSelector('#ci-prev');
   const [paper] = await Promise.all([page.waitForEvent('download'),page.locator('[data-act="ciPaper"]').click()]);
   const pdf = fs.readFileSync(await paper.path(),'latin1');
-  ok('the two-page form marks the chosen retainer and limits editing to client fields',
+  ok('the two-page form states only the agreed terms and limits editing to client fields',
     pdf.includes('/AcroForm') && pdf.includes('/Count 2') && pdf.includes('/T (start_street)')
-    && pdf.includes('([X]) Tj ET\n') && pdf.includes('($2,000)') && pdf.includes('6-HOUR MINIMUM')
-    && pdf.includes('NON-REFUNDABLE PORTION: $615.25') && !/\/T \((retainer|received|outstanding|non_refundable)\)/.test(pdf));
+    && pdf.includes('($2,000.00) Tj') && pdf.includes('($615.25) Tj') && pdf.includes('($112.50 / hour) Tj') && pdf.includes('(6 hours) Tj')
+    && !/\/T \((retainer|received|outstanding|non_refundable|hourly)\)/.test(pdf));
+  ok('no other retainer is printed for the client to pick', !/\(\[X\]\)|\$1,500|\$3,000|Standard\) Tj ET\n.*\$|\(Custom/.test(pdf));
+  const pdfAt = t => { const m = pdf.slice(0, pdf.indexOf(t)).match(/([\d.]+) Td \([^\n]*$/); return m ? Number(m[1]) : null; };
+  ok('the client agrees to those terms above the signature, not below it',
+    pdfAt('By signing below, I agree to a retainer of $2,000.00') > pdfAt('Client signature) Tj')
+      && pdfAt('Client signature) Tj') > 0, `${pdfAt('By signing below')} ${pdfAt('Client signature) Tj')}`);
   await page.locator('#ci_hours').selectOption('4');
+  await page.locator('#ci_hourly').fill('');
+  ok('a blank rate goes back to the standard one', (await page.locator('#ci_live').innerText()).includes('100/hr'));
   ok('editing terms removes a stale PDF preview', await page.locator('[data-act="ciPaper"]').count() === 0);
   const typed = [['1600', '0'], ['2000', '1000'], ['2400', '750'], ['2800', '2800'], ['3200', '1234.56'], ['3600', '900'], ['4000', '3999.99']];
   for (const [v, nr] of typed) {
