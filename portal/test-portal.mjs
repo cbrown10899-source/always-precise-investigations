@@ -34412,7 +34412,10 @@ try {
   await page.waitForTimeout(150);
   await page.locator('#ci_confirm').check();
   await page.locator('[data-act="ciCreate"]').click();
-  await page.waitForSelector('#ci-sent', { timeout: 5000 });
+  await page.waitForSelector('#ci-sent', { timeout: 5000 }).catch(async err => {
+    const reason = await page.locator('#ci-form .err').allTextContents();
+    throw new Error('Payment options link failed to open. ' + (reason.join(' ') || err.message));
+  });
   PO_LINK = await page.locator('#ci_url').inputValue();
   PO_LINK_ID = await page.evaluate(() => CI_SENT.id);
   ok('the link says Venmo is included with it', /Payment options included with this intake:\s*Venmo/.test(await page.locator('#ci-sent').innerText()));

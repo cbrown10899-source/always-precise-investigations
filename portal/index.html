@@ -4234,7 +4234,6 @@
   .ib-reader .simp-acts .sec[data-act="simpleSig"]{grid-column:1/-1}
   .ib-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:10px}
   .ib-tool small{display:block;font-size:.8rem;font-weight:400;line-height:1.35;margin-top:3px}
-  .ib-read{background:#183751}
   #ib_start{margin-top:16px;scroll-margin-top:80px}
   #ib_start h2{font-size:1.14rem;margin:0}
   .ib-tool{flex:1;display:flex;justify-content:center;align-items:center;gap:12px;
@@ -8337,7 +8336,7 @@ function simpleActions(c){
         : agreedRow(c) ? "Record payment" : "Record retainer"}</button>`);
     }
   }
-  return `${out.shift()}<details class="ib-other"><summary>More actions</summary>
+  return `${out.shift()}<details class="ib-other"${flatRow(c) || agreedRow(c) ? " open" : ""}><summary>More actions</summary>
     <div>${out.join("")}</div></details>`;
 }
 
@@ -32311,10 +32310,10 @@ function ciFormHtml(){
     <span>${label}</span></label>`;
   return `<div class="card ci-form" id="ci-form">
     <h2 style="margin:0 0 4px">${f.id ? "Contract Send &middot; Draft" : "Contract Send"}</h2>
-    <div class="ib-help">
+    ${simpleOn() ? `<div class="ib-help">
       <p><b>Set the terms, then send the secure link.</b> The client fills in the case details and signs. Get the complete PDF under <b>Signed contracts</b> in Simple view.</p>
       <p>Submitting this link creates a <b>new case number</b>, even for an existing client. Sending a downloaded blank PDF won’t return it to the portal.</p>
-    </div>
+    </div>` : `<p class="note" style="margin-top:0">One secure link includes the private rate sheet, full intake and signature. You set the amounts and daily minimum. The client can read them only. Payments received and balances stay with the office.</p>`}
     ${f.fromSheet ? `<p class="hint ci-fromsheet">Carried over from the rate sheet: the client's details and the
       retainer. Check them, enter the non-refundable amount if it is blank, and confirm.</p>` : ""}
     <label class="f"><span>Client name</span><input id="ci_name" data-act-input="ciCollect" autocomplete="off" value="${esc(f.client_name)}"></label>
@@ -32349,7 +32348,7 @@ function ciFormHtml(){
     ${f.err ? `<div class="err" role="alert">${esc(f.err)}</div>` : ""}
     <div class="ci-acts">
       <button class="btn accent" data-act="ciCreate" ${CI_BUSY ? "disabled" : ""}>Create Secure Client Link</button>
-      <button class="btn ghost" data-act="ciPreview">Preview Client Form &amp; PDF</button>
+      <button class="btn ghost" data-act="ciPreview">Preview Client Form${simpleOn() ? " &amp; PDF" : ""}</button>
       <button class="btn ghost" data-act="ciDraft" ${CI_BUSY ? "disabled" : ""}>Save Draft</button>
       <button class="btn ghost" data-act="ciCancel">Cancel</button>
     </div>
@@ -33010,7 +33009,7 @@ function detailList(s, mode){
   }
   const [words, tone] = completeness(s);
   return `${ME.role === "admin" ? `<div style="margin-bottom:10px"><span class="tag ${tone}">${esc(words)}</span></div>` : ""}
-  ${simpleBarShown() ? "" : intakeSummaryHtml(s, p, claim)}
+  ${!simpleBarShown() || flatFee(WS.authorization?.retainer) || agreedMoney(WS.authorization?.retainer) ? intakeSummaryHtml(s, p, claim) : ""}
   <h3 class="sec-h">PROVIDED INFORMATION</h3>
   <dl class="detail">
     ${claim ? `${row("Carrier / TPA", p.carrier)}${row("Service requested", p.service_requested)}
@@ -33267,7 +33266,7 @@ function simpleIntakeBarHtml(s){
   return `${inboxBrief(s)}<div class="simp-bar">
     <div class="simp-acts">
       ${returned ? '<button class="uibtn ib-download" data-act="inboxSigned">Download signed PDF</button>' : ""}
-      <details class="ib-optional"><summary>Optional office actions</summary>
+      <details class="ib-optional"${flatFee(ret) || agreedMoney(ret) ? " open" : ""}><summary>Optional office actions</summary>
       ${accepted
         ? `<button class="uibtn pri" data-act="wsTab" data-tab="overview">Open case</button>`
         : `<button class="uibtn acc" data-act="acceptIntake" data-case="${esc(WS_CASE)}"${
@@ -35439,7 +35438,12 @@ document.addEventListener("click", ev => {
   else if(act === "openCaseTab"){ openCase(el.dataset.case, el.dataset.tab); }
   /* CLIENT INTAKES (owner brief 2026-11-04). */
   else if(act === "ciFromWiz"){ ciFromWizard(); }
-  else if(act === "ciNew"){ VIEW = "list"; TAB = "cintakes"; navClose(); ciNewForm(null); paint(); loadCI();
+  else if(act === "ciNew"){
+    // The list and payment panel already loaded these settings. A second
+    // response would rebuild the form under the first keystrokes.
+    const prepared = TAB === "cintakes" && CI.state === "ok" && !!CI.options;
+    VIEW = "list"; TAB = "cintakes"; navClose(); ciNewForm(null); paint();
+    if(!prepared) loadCI();
     const fm = $("ci-form"); if(fm) fm.scrollIntoView({ block: "start" }); }
   else if(act === "ciCreate"){ ciSave(false); }
   else if(act === "ciDraft"){ ciSave(true); }
