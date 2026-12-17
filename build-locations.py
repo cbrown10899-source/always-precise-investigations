@@ -115,6 +115,7 @@ SERVICE_AREA_PARA = ("Always Precise Investigations serves Lynchburg and surroun
 # again is the owner's own answers about their own business, not invention.
 PLACES = [
     {
+        "desc": "Private investigator serving Lynchburg, Forest and nearby Virginia communities. Call (434) 907-0975 for a confidential infidelity or child custody consultation.",
         "slug": "lynchburg-va", "place": "Lynchburg", "kind": "city",
         "county": "Central Virginia",
         "detail": "the Hill City on the James River, bordered by Campbell, "
@@ -408,6 +409,25 @@ def page(p):
          "the responsible attorney and the day-to-day contact are recorded separately so all three "
          "stay on the file. Firms are billed by invoice."),
     ]
+    # Keep the visible answers and FAQ schema together. The inquiry link
+    # belongs to the Bedford answer only, outside the structured answer text.
+    inquiry_question = None
+    if slug == "bedford-va":
+        inquiry_question = "How do I ask about a relationship investigation in Bedford?"
+        faqs.insert(1, (inquiry_question,
+            "Start with the general area, such as the town of Bedford, Moneta or Smith Mountain Lake, "
+            "and the days or times that concern you. If you suspect a cheating spouse, you can ask "
+            "about surveillance costs without sharing a full history. Tell us when and how it is safe to reply."))
+    elif slug == "lynchburg-va":
+        faqs.insert(1, ("Can a Lynchburg private detective help if a case crosses into Forest?",
+            "Yes. If a routine starts in Lynchburg and ends in Forest, give us both locations and "
+            "the time between them. For an infidelity investigation, a recurring day and time can help "
+            "narrow the surveillance hours we quote."))
+        faqs.insert(2, ("What should I share about a child custody exchange near Lynchburg?",
+            "For an exchange in Madison Heights, Amherst, Rustburg, Appomattox or Altavista, "
+            "start with the meeting place, scheduled time and what you need documented. "
+            "For example, an investigator can record an observed arrival time and who was present. "
+            "Your attorney can advise on the significance of a missed or late exchange."))
     # ASKED EVERYWHERE, ANSWERED HONESTLY. The question used to be omitted on an
     # excluded market, which left the page silent on the one thing a visitor
     # searching "process server <city>" came to ask. The answer is read off
@@ -465,7 +485,11 @@ def page(p):
         f'<a href="{DOMAIN}/private-investigator/{n}/">{esc(BY_SLUG[n]["place"])}</a>'
         for n in nearby if n in BY_SLUG)
 
-    faq_html = "".join(f"<h3>{esc(q)}</h3><p>{esc(a)}</p>" for q, a in faqs)
+    inquiry_link = '<a href="/get-started/?service=relationship">Start a confidential relationship inquiry</a>'
+    faq_html = "".join(
+        f"<h3>{esc(q)}</h3><p>{esc(a)}</p>"
+        + (inquiry_link if q == inquiry_question else "")
+        for q, a in faqs)
 
     CARDS = {
         # THE ONE CONTEXTUAL LINK TO THE INFIDELITY PAGE, and it is here because
@@ -858,7 +882,8 @@ def main():
             # not in this list is not in the sitemap after the next rebuild.
             (f"{DOMAIN}/legal-investigations/", "0.9", "monthly", CONTENT_REVISED),
             (f"{DOMAIN}/private-investigator/", "0.9", "monthly", CONTENT_REVISED)]
-    urls += [(f'{DOMAIN}/private-investigator/{q["slug"]}/', "0.8", "monthly", claims_revision)
+    urls += [(f'{DOMAIN}/private-investigator/{q["slug"]}/', "0.8", "monthly",
+              max(claims_revision, "2026-12-17") if q["slug"] in ("bedford-va", "lynchburg-va") else claims_revision)
              for q in PLACES]
     body = "".join(
         f"  <url>\n    <loc>{u}</loc>\n    <lastmod>{m}</lastmod>\n"

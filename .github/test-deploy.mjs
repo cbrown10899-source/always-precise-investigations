@@ -1089,6 +1089,15 @@ section('The manifest describes the site honestly');
     'child-custody-investigations/index.html': '/get-started/?service=custody' };
   for (const c of ['lynchburg', 'bedford', 'roanoke', 'charlottesville', 'danville', 'farmville'])
     LANDING[`private-investigator/${c}-va/index.html`] = '/get-started/';
+  const relationshipLink = '<a href="/get-started/?service=relationship">Start a confidential relationship inquiry</a>';
+  for (const f of Object.keys(LANDING).filter(f => f.startsWith('private-investigator/'))) {
+    const html = readAll(path.join(site, f));
+    const bedford = f === 'private-investigator/bedford-va/index.html';
+    ok(f + ' has the expected relationship inquiry link count and placement',
+       html.split(relationshipLink).length - 1 === (bedford ? 1 : 0)
+       && (!bedford || html.includes('</p>' + relationshipLink)
+           && html.slice(0, html.indexOf(relationshipLink)).includes('class="wrap faq"')));
+  }
   const badHero = [];
   for (const [f, door] of Object.entries(LANDING)) {
     const t = readAll(path.join(site, f));
