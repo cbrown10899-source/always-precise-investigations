@@ -98,13 +98,13 @@ function hit(body = {}, { origin = SITE, ua = HUMAN_UA, ip = '203.0.113.9', cf =
   return req;
 }
 
-function authed(path, { token = PASS, method = 'GET', body, ip = '203.0.113.9' } = {}) {
+function authed(path, { token = PASS, method = 'GET', body, ip = '203.0.113.9', cf = { country: 'US' } } = {}) {
   const req = new Request('https://w.dev' + path, {
     method,
     headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json', 'cf-connecting-ip': ip },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  req.cf = {};
+  req.cf = cf;
   return req;
 }
 
@@ -121,6 +121,44 @@ const call = (req, env) => worker.fetch(req, env);
     (await call(hit({}, { origin: 'https://evil.example' }), env)).status === 403);
   ok('accepts a beacon from the site Origin',
     (await call(hit(), env)).status === 200);
+}
+
+// --- the dashboard's routes answer only at home
+{
+  const env = makeEnv();
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abroad' };
+  const PRIVATE = [['/recent'], ['/visitors'], ['/visitor?id=1'], ['/subscribe', 'POST', sub], ['/unsubscribe', 'POST', sub], ['/vapid-public-key']];
+  const ABROAD = [{ country: 'DE' }, { country: 'XX' }, { country: 'T1' }, { country: null }, {}, null];
+  for (const [path, method = 'GET', body] of PRIVATE) {
+    const got = [];
+    for (const cf of ABROAD) {
+      const r = await call(authed(path, { method, body, cf }), env);
+      got.push(r.status + ':' + (await r.json()).error);
+    }
+    ok(`REGION: ${path} is refused abroad, from Tor and from an unknown country, even with the right passphrase`,
+      got.every((g) => g === '403:region'), got.join(' '));
+  }
+  ok('REGION: a refused subscribe registered no device', (await env.SUBS.list({ prefix: 'sub:' })).keys.length === 0);
+  for (let i = 0; i < 12; i++) await call(authed('/recent', { token: 'guess', cf: { country: 'DE' } }), env);
+  ok('REGION: passphrase guesses from abroad are never checked, so they write nothing', env.HITS._store.size === 0, [...env.HITS._store.keys()].join());
+  const home = [];
+  for (const country of ['US', 'PR', 'GU', 'VI', 'AS', 'MP']) home.push((await call(authed('/recent', { cf: { country } }), env)).status);
+  ok('REGION: the US and its territories still reach the dashboard', home.every((s) => s === 200), home.join());
+  ok('REGION: a wrong passphrase at home is still 401', (await call(authed('/recent', { token: 'nope' }), env)).status === 401);
+  const health = await call(authed('/health', { cf: { country: 'DE' } }), env);
+  ok('REGION: /health still answers anywhere', health.status === 200);
+  const refused = await call(authed('/recent', { cf: { country: 'DE' } }), env);
+  ok('REGION: the refusal carries the site CORS header and no visitor data',
+    refused.headers.get('access-control-allow-origin') === SITE && Object.keys(await refused.json()).sort().join() === 'error,ok');
+
+  // Overseas readers of the public pages still count, and still alert the owner.
+  await call(authed('/subscribe', { method: 'POST', body: { endpoint: 'https://fcm.googleapis.com/fcm/send/home' } }), env);
+  const before = pushCalls.length;
+  const visit = await call(hit({}, { ip: '198.51.100.77', cf: { country: 'GB' } }), env);
+  ok('REGION: a page view from abroad is still recorded', visit.status === 200 && (await visit.json()).notified === true);
+  ok('REGION: and its alert still goes out', pushCalls.length === before + 1);
+  const seen = await (await call(authed('/recent'), env)).json();
+  ok('REGION: and the dashboard shows it', seen.visits.some((v) => v.country === 'GB'));
 }
 
 // --- body limits and malformed input
@@ -262,9 +300,9 @@ const call = (req, env) => worker.fetch(req, env);
 // --- unauthenticated access
 {
   const env = makeEnv();
-  const noAuth = new Request('https://w.dev/recent'); noAuth.cf = {};
+  const noAuth = new Request('https://w.dev/recent'); noAuth.cf = { country: 'US' };
   ok('/recent requires auth', (await call(noAuth, env)).status === 401);
-  const noAuthSub = new Request('https://w.dev/subscribe', { method: 'POST', body: '{}' }); noAuthSub.cf = {};
+  const noAuthSub = new Request('https://w.dev/subscribe', { method: 'POST', body: '{}' }); noAuthSub.cf = { country: 'US' };
   ok('/subscribe requires auth', (await call(noAuthSub, env)).status === 401);
   ok('/health is public', (await call(new Request('https://w.dev/health'), env)).status === 200);
 }
@@ -982,9 +1020,9 @@ let VISITOR_A = null;
 {
   clockAt('2026-10-09T18:00:00Z');
   const env = journeyEnv();
-  const noAuth = new Request('https://w.dev/visitors'); noAuth.cf = {};
+  const noAuth = new Request('https://w.dev/visitors'); noAuth.cf = { country: 'US' };
   ok('JOURNEYS: /visitors requires the passcode', (await call(noAuth, env)).status === 401);
-  const noAuth2 = new Request('https://w.dev/visitor?id=' + 'a'.repeat(32)); noAuth2.cf = {};
+  const noAuth2 = new Request('https://w.dev/visitor?id=' + 'a'.repeat(32)); noAuth2.cf = { country: 'US' };
   ok('/visitor requires the passcode', (await call(noAuth2, env)).status === 401);
   ok('/visitor refuses an id that is not one', (await call(authed('/visitor?id=../../etc'), env)).status === 404);
   ok('/visitor answers an unknown visitor with 404', (await call(authed('/visitor?id=' + 'b'.repeat(32)), env)).status === 404);
