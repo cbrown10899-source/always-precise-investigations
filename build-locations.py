@@ -124,7 +124,7 @@ PLACES = [
         "covers": "Forest, Rustburg, Madison Heights, Amherst, Appomattox, "
                   "Altavista and the Smith Mountain Lake area",
         "communities": ["Lynchburg", "Forest", "Rustburg", "Madison Heights", "Amherst",
-                         "Appomattox", "Altavista", "Moneta", "Smith Mountain Lake"],
+                         "Appomattox", "Altavista", "Moneta", "Smith Mountain Lake", "Evington"],
         "region": "greater_lynchburg",
         # The one locality fact that is unrepeatable and needs no research: the
         # office is here. Verifiable from the address already on every page.
@@ -138,7 +138,7 @@ PLACES = [
         "detail": "the county seat below the Peaks of Otter",
         "corridor": "US 460 and Route 122",
         "covers": "Bedford County and the Smith Mountain Lake / Moneta area",
-        "communities": ["Bedford", "Moneta", "Smith Mountain Lake"],
+        "communities": ["Bedford", "Moneta", "Smith Mountain Lake", "Goode"],
         "region": "greater_lynchburg",
         # A civic fact, the shape of Charlottesville's and Roanoke's notes: the
         # independent city became a town of Bedford County on 1 July 2013. Older
@@ -441,6 +441,8 @@ def page(p):
     }
     services = ["Surveillance", "Infidelity investigation", "Child custody documentation",
                 "Background checks", "Insurance claim investigation", "Legal investigation support"]
+    if slug in ("bedford-va", "lynchburg-va"):
+        services.append("Cohabitation investigation")
     if p["process"]:
         services.append("Process serving")
 
@@ -533,6 +535,15 @@ def page(p):
         f'<div class="card"><h3>{CARDS[k][0]}</h3><p>{CARDS[k][1]}</p></div>' for k in order)
 
     note_html = f"  <p>{esc(p['note'])}</p>\n" if p["note"] else ""
+    # Investigation coverage only. Process serving keeps its own markets.
+    if slug == "bedford-va":
+        note_html += ('  <p>We also take cases in Goode. If a former partner may be sharing a home in '
+                      'Bedford County, see <a href="/infidelity-investigations/#cohabitation">'
+                      'what a cohabitation investigation can document</a> before you request a quote.</p>\n')
+    elif slug == "lynchburg-va":
+        note_html += ('  <p>We take investigation cases in Evington, including custody exchanges and '
+                      '<a href="/infidelity-investigations/#cohabitation">cohabitation investigations</a>. '
+                      'If the activity spans Evington and Lynchburg, mention both locations when you call.</p>\n')
     # ONE SENTENCE OR THE OTHER, NEVER BOTH AND NEVER NEITHER. A process market
     # states its coverage; an excluded market states the exclusion. Carrying the
     # availability sentence on an excluded page would read as a claim about that
@@ -865,13 +876,14 @@ def main():
     # Dec 12: callback link on Home, service-specific mobile intake on both
     # private service pages, and legal references on Infidelity.
     private_revision = max(CONTENT_REVISED, "2026-12-12")
+    service_revision = max(private_revision, "2026-12-17")
     # Dec 11: the six city pages and Insurance dropped wording that
     # promised outcomes or admissibility ("holds up", "meeting the standard
     # Virginia courts expect", "No." to "will they know?"). Only those move.
     claims_revision = max(CONTENT_REVISED, "2026-12-11")
     urls = [(f"{DOMAIN}/", "1.0", "monthly", private_revision),
-            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", private_revision),
-            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", private_revision),
+            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", service_revision),
+            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", service_revision),
             (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", claims_revision),
             (f"{DOMAIN}/insurance-investigations/vendor-information/", "0.5", "yearly", CONTENT_REVISED),
             # Legal is hand-written like the three service pages above it, and it is
