@@ -32,8 +32,27 @@
   // Headless/automated browsers announce themselves here.
   if (navigator.webdriver) return;
 
-  // The owner's own browsers, marked from /watch/ (same site), are not visitors.
-  try { if (localStorage.getItem('apiv-exclude') === '1') return; } catch (e) {}
+  // Pages previews and local files should never send to production.
+  if (location.hostname.endsWith('.pages.dev') || location.protocol === 'file:') return;
+
+  // An owner may open Live Visitors while an older public tab is still active.
+  // Stop that document for its lifetime and discard only its analytics outbox.
+  var stopped = false;
+  function stopReporting() {
+    stopped = true;
+    try { sessionStorage.removeItem('apiv-q'); } catch (e) {}
+  }
+  function excluded() {
+    if (!stopped) {
+      try { if (localStorage.getItem('apiv-exclude') === '1') stopReporting(); } catch (e) {}
+    }
+    return stopped;
+  }
+  if (excluded()) return;
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'apiv-exclude' && e.newValue === '1') stopReporting();
+  });
+  window.addEventListener('pageshow', excluded);
 
   var IDLE_MS = 60000;     // engagement stops a minute after the last touch
   var BEAT_MS = 60000;     // a check-in at most once a minute while being read
@@ -70,6 +89,7 @@
   }
 
   function post(path, body, keep) {
+    if (excluded()) return Promise.resolve(false);
     try {
       // text/plain keeps this a simple request: no preflight, so it still
       // goes when the page is being left.
@@ -89,7 +109,7 @@
   function qRead() {
     try { var q = JSON.parse(sessionStorage.getItem(QKEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; }
   }
-  function qWrite(q) { try { sessionStorage.setItem(QKEY, JSON.stringify(q.slice(-12))); } catch (e) {} }
+  function qWrite(q) { if (excluded()) return; try { sessionStorage.setItem(QKEY, JSON.stringify(q.slice(-12))); } catch (e) {} }
   function qKey(x) { return x.k + '|' + x.p + '|' + (x.e || x.a || ''); }
   function qAdd(item) {
     var q = qRead(), k = qKey(item);
@@ -139,7 +159,7 @@
      catches a script that posts without waiting, and no real visit is lost. */
   var early = null;
   function send() {
-    if (sent) return;
+    if (sent || excluded()) return;
     var wait = 200 - performance.now();
     if (wait > 0) { if (!early) early = setTimeout(function () { early = null; send(); }, wait + 5); return; }
     sent = true;

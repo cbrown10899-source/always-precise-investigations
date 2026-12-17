@@ -137,7 +137,7 @@ text-transform:uppercase;border:1.5px solid var(--dim);color:var(--ink);border-r
 .note{color:var(--muted);font-size:13px;margin-top:16px;line-height:1.6}
 .device{margin-top:16px;padding:14px 16px;font-size:14px;color:var(--muted)}
 .device b{color:var(--ink)}
-.device button{margin-top:10px;font-size:14.5px}
+.device a.btn,.gate a.btn:not([hidden]){display:inline-block;margin:12px 4px 0 0;font-size:14.5px}
 .legacy .vcard{cursor:default}
 
 /* detail */
@@ -258,6 +258,13 @@ border-bottom:1px solid rgba(33,64,95,.6)}
 
 <div class="wrap">
 
+  <section class="gate" id="excludeSetup" hidden>
+    <h2 id="excludeTitle"></h2>
+    <p id="excludeInfo"></p>
+    <a class="btn" id="openSite" href="/" hidden>Open website</a>
+    <a class="btn" href="/watch/">Live Visitors</a>
+  </section>
+
   <!-- Password gate. The page holds no secrets; the passphrase only unlocks the API. -->
   <div class="gate" id="gate">
     <h2>Enter passcode</h2>
@@ -277,7 +284,7 @@ border-bottom:1px solid rgba(33,64,95,.6)}
              the same visitor on the same day is not counted again. -->
         <div class="card ticker">
           <div class="big" id="v30">0</div>
-          <div class="cap">Real visits &middot; 30 days</div>
+          <div class="cap">Filtered visits &middot; 30 days</div>
           <div class="sub">first-time visits only<br>same-day repeats not counted</div>
         </div>
         <div class="stats">
@@ -306,8 +313,7 @@ border-bottom:1px solid rgba(33,64,95,.6)}
         <p class="filtered" id="filtered"></p>
 
         <p class="note" id="note">
-          Only real people are shown. Search crawlers, link previews and scanners are
-          filtered out and never alert. You are alerted when someone starts a visit,
+          Known bots and excluded browsers are filtered out. A visit can still come from a test or an unrecognized bot. You are alerted when someone starts a visit,
           when a visitor becomes High intent, and when an intake is submitted &mdash;
           never for a refresh or another page. Locations are approximate (from the
           network, not the device). Add this page to your Home Screen to keep
@@ -315,7 +321,7 @@ border-bottom:1px solid rgba(33,64,95,.6)}
         </p>
         <div class="card device" id="device">
           <div id="devText"></div>
-          <button id="devToggle" type="button"></button>
+          <a class="btn" href="/watch/?exclude=1">Check browser exclusion</a>
         </div>
       </section>
 
@@ -329,7 +335,8 @@ border-bottom:1px solid rgba(33,64,95,.6)}
 const API = 'https://api-visitor-alerts.corlinllc.workers.dev';
 
 const $ = (id) => document.getElementById(id);
-let token = localStorage.getItem('apiwatch-token') || '';
+const setupOnly = new URLSearchParams(location.search).get('exclude') === '1';
+let token = setupOnly ? '' : localStorage.getItem('apiwatch-token') || '';
 let timer = null;
 
 const api = (path, opts = {}) =>
@@ -643,7 +650,7 @@ function unlockUI() {
   $('gate').style.display = 'none';
   $('app').style.display = 'block';
   $('signout').style.display = 'inline-block';
-  markThisDevice();
+  renderDevice(markThisDevice());
   const want = new URLSearchParams(window.location.search).get('v');
   if (want && /^[0-9a-f]{32}$/.test(want)) openVisitor(want, false);
   load();
@@ -716,23 +723,27 @@ document.addEventListener('click', (e) => {
    The website and this page share one site, so a mark left here is read by
    the visitor script on every public page in this browser. */
 const EXCL = 'apiv-exclude';
-function excluded() { try { return localStorage.getItem(EXCL) === '1'; } catch (_) { return false; } }
 function markThisDevice() {
-  try { if (localStorage.getItem(EXCL) === null) localStorage.setItem(EXCL, '1'); } catch (_) {}
-  renderDevice();
+  // Supersede the old persistent test switch on every unlock, including Face ID.
+  try { sessionStorage.removeItem('apiv-q'); } catch (_) {}
+  try {
+    localStorage.setItem(EXCL, '1');
+    return localStorage.getItem(EXCL) === '1';
+  } catch (_) { return false; }
 }
-function renderDevice() {
-  const off = excluded();
-  $('devText').innerHTML = off
-    ? '<b>This browser is not counted.</b> Your own visits to the website from it are ignored, so you never show up as a lead.'
-      + ' On iPhone, the Home Screen app and Safari keep separate settings — open this page in Safari once to stop counting Safari too.'
-    : '<b>This browser is counted.</b> Your visits to the website from it appear here like anyone else\'s — useful for testing.';
-  $('devToggle').textContent = off ? 'Count my visits from this browser' : 'Stop counting this browser';
+const deviceHelp = 'New visits and clicks from this browser stay out of Live Visitors. Previous visits remain. Open this link once in each browser you use, including Safari. Clearing site data resets this setting.';
+const deviceError = 'Allow site storage in this browser and reopen this link before testing the website.';
+function renderDevice(saved) {
+  $('devText').textContent = saved ? 'This browser is not counted. ' + deviceHelp : 'Exclusion could not be saved. ' + deviceError;
 }
-$('devToggle').addEventListener('click', () => {
-  try { localStorage.setItem(EXCL, excluded() ? '0' : '1'); } catch (_) {}
-  renderDevice();
-});
+function showExclusion() {
+  const saved = markThisDevice();
+  $('gate').style.display = 'none';
+  $('excludeSetup').hidden = false;
+  $('excludeTitle').textContent = saved ? 'This browser is excluded' : 'Exclusion could not be saved';
+  $('excludeInfo').textContent = saved ? deviceHelp : deviceError;
+  $('openSite').hidden = !saved;
+}
 
 /* ---- push notifications ---- */
 async function enablePush() {
@@ -873,8 +884,8 @@ async function maybeOfferFaceId(){
   if (await biometricsAvailable()) $('faceOffer').style.display = 'block';
 }
 
-if (token) { unlockUI(); } else { setupGate(); }
-if ('serviceWorker' in navigator) {
+if (setupOnly) { showExclusion(); } else if (token) { unlockUI(); } else { setupGate(); }
+if (!setupOnly && 'serviceWorker' in navigator) {
   navigator.serviceWorker.getRegistration().then((reg) => {
     if (reg && Notification.permission === 'granted') {
       $('notify').querySelector('span').textContent = 'Alerts are on';

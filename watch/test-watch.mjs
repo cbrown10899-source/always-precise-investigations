@@ -568,8 +568,47 @@ await run('Three states, never a failure drawn as an empty list', async () => {
 await run('This browser: the owner\'s own visits are not leads', async () => {
   const { ctx, page } = await dashboard({ width: 390, height: 844, env: dash });
   ok('unlocking the dashboard marks this browser as not counted', await page.evaluate(() => localStorage.getItem('apiv-exclude')) === '1' && /not counted/i.test(await page.locator('#devText').innerText()));
-  await page.locator('#devToggle').click();
-  ok('one tap counts it again (for testing), and says so', await page.evaluate(() => localStorage.getItem('apiv-exclude')) === '0' && /is counted/i.test(await page.locator('#devText').innerText()));
+  await page.evaluate(() => localStorage.setItem('apiv-exclude', '0'));
+  await page.reload();
+  ok('reopening the dashboard overrides old testing mode', await page.evaluate(() => localStorage.getItem('apiv-exclude')) === '1');
+  await ctx.close();
+});
+
+await run('Owner link and already-open tabs', async () => {
+  const ctx = await person({ width: 390, height: 844 });
+  const log = [];
+  await wire(ctx, makeEnv(), log);
+  const old = await ctx.newPage();
+  await old.goto(ORIGIN + '/');
+  await humanOn(old);
+  await settle(old);
+  ok('an ordinary browser still reports a visit', log.some(x => x.path === '/hit'));
+  await old.evaluate(() => sessionStorage.setItem('apiv-q', '[{}]'));
+  const setup = await ctx.newPage();
+  await setup.goto(ORIGIN + '/watch/?exclude=1');
+  ok('exclusion works without opening private data', await setup.locator('#openSite').isVisible()
+    && !await setup.locator('#app').isVisible() && !await setup.locator('#pw').isVisible()
+    && await setup.evaluate(() => localStorage.getItem('apiv-exclude') === '1'));
+  await settle(old);
+  const before = log.length;
+  ok('the old tab drops its queue', await old.evaluate(() => sessionStorage.getItem('apiv-q')) === null);
+  await old.evaluate(() => document.querySelector('a[href^="tel:"]').dispatchEvent(new Event('click', { bubbles: true })));
+  await setup.locator('#openSite').click();
+  await humanOn(setup);
+  await setup.goto(ORIGIN + '/inquiry/');
+  await humanOn(setup);
+  await settle(setup);
+  ok('old clicks, new page views and inquiries send no visitor activity', log.length === before, JSON.stringify(log.map(x => x.path)));
+  await ctx.close();
+});
+
+await run('Blocked storage', async () => {
+  const ctx = await person();
+  await ctx.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } }));
+  const page = await ctx.newPage();
+  await page.goto(ORIGIN + '/watch/?exclude=1');
+  ok('setup reports a storage failure instead of a false confirmation',
+    /could not be saved/.test(await page.locator('#excludeTitle').innerText()) && !await page.locator('#openSite').isVisible());
   await ctx.close();
 });
 
