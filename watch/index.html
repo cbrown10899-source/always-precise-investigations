@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Live Visitors — Always Precise</title>
 <meta name="robots" content="noindex, nofollow, noarchive">
-<meta name="theme-color" content="#0a1526">
+<meta name="theme-color" content="#102943">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,9 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-/* LIVE VISITORS V2 (owner brief 2026-10-10, against the approved mockup).
-   Deep navy, blue-bordered cards, a cyan accent, gold kept for HIGH INTENT,
-   cyan for RETURNING, coral for NEW INTAKE. Every string about a visitor —
+/* Visit data —
    labels, durations, exact times — arrives composed from the Worker; this page
    only works out "3h ago", because that changes while the page is open. */
 :root{--bg:#0a1526;--hdr:#0d1b30;--card:#10213a;--card-2:#132842;--line:#21405f;--line-2:#2c5179;
@@ -76,15 +74,6 @@ main{padding-top:16px}
 }
 
 /* summary */
-.ticker{padding:18px 20px 18px}
-.ticker .big{font-size:54px;font-weight:800;color:var(--cyan);line-height:1.05;letter-spacing:-.02em}
-.ticker .cap{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);margin-top:6px}
-.ticker .sub{color:var(--muted);font-size:15.5px;margin-top:12px;line-height:1.55}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
-.stat{padding:14px 18px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
-.stat .n{font-size:38px;font-weight:800;color:var(--white);line-height:1}
-.stat .l{color:var(--ink);font-size:15.5px;opacity:.85}
-.stat.r{text-align:right}
 .bar{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 .bar button{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;min-height:56px;background:var(--card);
 padding:10px;white-space:nowrap}
@@ -240,19 +229,97 @@ border-bottom:1px solid rgba(33,64,95,.6)}
 }
 @media (max-width:359px){
   .vc-metrics .ico{display:none}
-  .ticker .big{font-size:46px}
-  .stat .n{font-size:32px}
   .rows li{grid-template-columns:20px minmax(0,1fr) auto}
   .rows .d{grid-column:2}
 }
 @media (prefers-reduced-motion:reduce){.dot.live{animation:none}}
+/* Cream stationery and a stitched leather summary. No external assets. */
+:root{
+  --bg:#f3ebdb;--hdr:#48101e;--card:#fffbf1;--card-2:#f4ead9;--line:#dacbad;--line-2:#bfa680;
+  --ink:#30251f;--white:#311f1b;--muted:#67594d;--dim:#715e49;--cyan:#751d32;--cyan-2:#64182a;
+  --green:#205945;--gold:#80530c;--coral:#952634;--serif:Georgia,'Times New Roman',serif;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='135' height='135'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.19' d='M0 0h135v135H0z'/%3E%3C/svg%3E")
+}
+body{background-image:var(--grain);background-blend-mode:soft-light;min-height:100vh}
+header,.ledger,#notify{background-color:var(--hdr);background-image:var(--grain),var(--finish);background-blend-mode:overlay,normal;color:#fff5df}
+header{padding:calc(9px + var(--safe-top)) 0 9px;border-bottom:3px double #dbb97b;box-shadow:0 2px 7px #48230e24}
+h1{font:normal 26px/1.1 var(--serif);gap:10px;color:inherit}
+.crest{width:37px;height:43px;color:#ebcd91;flex:none}
+.brand{display:block;font:600 10px/1.4 system-ui;letter-spacing:.17em;text-transform:uppercase;color:#edcd94}
+#signout,.back{color:inherit;border:none;padding:6px;font-size:14px}
+#signout{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#c49c68}
+header button:focus-visible,#notify:focus-visible{outline-color:#efcb88;outline-offset:-4px}
+.card,button,a.btn,.vcard{border-radius:8px}
+.card,.vcard{box-shadow:0 2px 4px #5426090c}
+button.primary{color:#fff8e7}
+.ledger{position:relative;padding:20px 10px 16px;border-radius:12px;border:1px solid #440c1a;box-shadow:inset 0 0 0 2px #ffffff15,0 4px 9px #52270926;text-align:center}
+.ledger:before{content:'';position:absolute;inset:5px;border:1px dashed #dbb37699;border-radius:8px;pointer-events:none}
+.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.totals>div+div{border-left:1px solid #d3af745c}
+.totals strong{font:normal clamp(31px,9vw,40px)/1.2 var(--serif);display:block;overflow-wrap:anywhere;font-variant-numeric:lining-nums tabular-nums}
+.totals .caption{font:600 11px/1.5 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#f5dcae}
+.dot{width:7px;height:7px;background:#d5ba98;vertical-align:2px;margin-right:5px}
+.ledger p{margin:12px 8px 0;border-top:1px solid #d3af745c;padding-top:9px;font-size:12px;color:#f4e2ce}
+.bar{grid-template-columns:1.25fr 1fr;gap:10px}
+.bar button{min-height:45px;font-size:14px;font-weight:600;padding:8px;white-space:normal;color:var(--cyan-2)}
+#notify{border-color:var(--hdr);color:#fff7e6}
+.bar .ico{width:18px;height:18px}
+.feed{display:flex;align-items:center;gap:12px;font:normal 23px var(--serif);margin-top:21px;color:var(--cyan-2)}
+.feed:after{content:'';flex:1;border-top:3px double var(--line-2)}
+#state:empty{display:none}
+.list{gap:10px;margin-top:10px}
+.vcard,.vcard.t-high,.vcard.t-intake{padding:12px 14px;background-image:var(--grain);background-blend-mode:soft-light}
+.vcard.sel,.vcard:hover{border-color:var(--cyan);box-shadow:inset 3px 0 var(--cyan),0 2px 8px #57231916}
+.vc-top{gap:6px;align-items:center}
+.vc-path,.place{font: bold 19px/1.25 var(--serif);color:var(--cyan-2)}
+.vc-ago,.vc-meta{font-size:13px}
+.vc-meta{margin-top:2px}
+.chev{width:16px;height:16px;color:var(--gold)}
+.vcard .badges{margin-top:7px}
+.badge{font-size:10.5px;letter-spacing:.07em;border-radius:4px;border-width:1px;padding:3px 7px;background:#f7ecd4}
+.badge.browsing{color:#65523c;background:#f4eddf;border-color:#ded0b8}
+.badge.interested,.badge.live{background:#e1eee4}
+.badge.intake,.badge.ret{background:#fae6e6}
+.vc-metrics{border-top:1px solid #e5d9c3;padding-top:9px;margin-top:9px;column-gap:12px}
+.m .ico{color:var(--gold);width:17px;height:17px}
+.m{gap:5px}
+.m div{font-size:13px;overflow-wrap:anywhere}
+.m b,.m span{white-space:normal}
+.m b{font-weight:600}
+.m span{font-size:12px}
+.sec h2,.d-score h2,.gate h2{font-family:var(--serif);color:var(--cyan-2)}
+.gate{margin:auto}
+@media(max-width:379px){
+  .vc-metrics .ico{display:none}
+  .totals .caption{font-size:10px;letter-spacing:.02em}
+  h1{font-size:22px;gap:6px}
+  .crest{width:29px}
+  .brand{font-size:9px}
+  .vc-path{font-size:17px}
+}
+:root{
+  --blue:linear-gradient(120deg,#25476a,#112c4b 60%,#0c2037);
+  --wine:linear-gradient(118deg,#772338,#541023 58%,#390b16);
+  --thread:repeating-linear-gradient(90deg,#0a1829ad 0 9px,transparent 9px 13px,#09182aa8 13px 15px,transparent 15px 30px,#dfbf7270 30px 31px,transparent 31px 42px,#5a142869 42px 45px,transparent 45px 60px,#071c3290 60px 79px,transparent 79px 88px);
+  --plaid:repeating-linear-gradient(45deg,#ffffff08 0 1px,#0001 1px 2px),var(--thread),repeating-linear-gradient(0deg,#0919289c 0 9px,transparent 9px 13px,#071a2c99 13px 15px,transparent 15px 30px,#dfbf7266 30px 31px,transparent 31px 42px,#691d325e 42px 45px,transparent 45px 60px,#071c3280 60px 79px,transparent 79px 88px),linear-gradient(#18463b,#113d38);
+  --finish:var(--blue);--hdr:#102943;--cyan:#193f67;--cyan-2:#142f50;--ink:#222d38;--white:#162d45
+}
+:root[data-finish="wine"]{--finish:var(--wine);--hdr:#48101e;--cyan:#751d32;--cyan-2:#64182a;--ink:#30251f;--white:#311f1b}
+:root[data-finish="plaid"]{--finish:linear-gradient(#0514244d,#0514244d),var(--plaid);--cyan:#164439;--cyan-2:#0e352f;--hdr:#0d282a}
+header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
+.finishes{display:flex;gap:4px;margin:-8px 0 9px}
+.finishes button{flex:1;display:flex;gap:6px;align-items:center;justify-content:center;min-height:44px;font-size:13px;background:none;border:0;border-radius:0;border-bottom:2px solid transparent;color:var(--muted);padding:4px 0}
+.finishes button:before{content:'';background:var(--blue);width:17px;height:17px;border-radius:50%;box-shadow:0 0 0 1px #fff9ed,0 0 0 2px #b39b72}
+.finishes [data-style=wine]:before{background:var(--wine)}
+.finishes [data-style=plaid]:before{background:repeating-linear-gradient(90deg,#0c172a99 0 4px,transparent 4px 7px,#d5ac5e 7px 8px,transparent 8px 15px),repeating-linear-gradient(0deg,#0c172a99 0 4px,transparent 4px 7px,#d5ac5e 7px 8px,transparent 8px 15px),#165442}
+.finishes [aria-pressed=true]{border-color:var(--cyan);font-weight:700;color:var(--cyan)}
 </style>
 </head>
 <body>
 
 <header><div class="wrap hdr">
   <button class="back" id="back" type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Live Visitors</button>
-  <h1><span class="dot" id="dot"></span><span id="hdr">Live Visitors</span></h1>
+  <h1><svg class="crest" aria-hidden="true" viewBox="0 0 40 46" fill="none" stroke="currentColor"><path d="M2 5Q20 -2 38 5V21Q38 35 20 44Q2 35 2 21Z"/><path d="M5 7Q20 2 35 7V21Q35 33 20 40Q5 33 5 21Z"/><text x="20" y="26" text-anchor="middle" stroke="none" fill="currentColor" font-family="Georgia,serif" font-size="17">AP</text><path d="M17 31h6"/></svg><span><span class="brand">Always Precise</span><span id="hdr">Live Visitors</span></span></h1>
   <button id="signout" class="outline" type="button" style="display:none">Sign out</button>
 </div></header>
 
@@ -280,16 +347,18 @@ border-bottom:1px solid rgba(33,64,95,.6)}
   <main id="app" style="display:none">
     <div class="cols">
       <section id="listcol" aria-label="Visitors">
-        <!-- 30-day ticker. "Real" = bot-filtered first visits; a repeat visit by
-             the same visitor on the same day is not counted again. -->
-        <div class="card ticker">
-          <div class="big" id="v30">0</div>
-          <div class="cap">Filtered visits &middot; 30 days</div>
-          <div class="sub">first-time visits only<br>same-day repeats not counted</div>
+        <div class="finishes" role="group" aria-label="Dashboard theme">
+          <button type="button" data-style="blue" aria-pressed="true">Navy</button>
+          <button type="button" data-style="wine" aria-pressed="false">Burgundy</button>
+          <button type="button" data-style="plaid" aria-pressed="false">Tartan</button>
         </div>
-        <div class="stats">
-          <div class="card stat"><div class="n" id="online">0</div><div class="l">on the site now</div></div>
-          <div class="card stat r"><div class="n" id="today">0</div><div class="l">visits today</div></div>
+        <div class="ledger">
+          <div class="totals">
+            <div><div class="caption"><span class="dot" id="dot"></span>Online now</div><strong id="online">0</strong></div>
+            <div><div class="caption">Today</div><strong id="today">0</strong></div>
+            <div><div class="caption">30 days</div><strong id="v30">0</strong></div>
+          </div>
+          <p>First visits only &middot; Same-day repeats excluded</p>
         </div>
 
         <div class="card offer" id="faceOffer" style="display:none">
@@ -308,6 +377,7 @@ border-bottom:1px solid rgba(33,64,95,.6)}
           <button id="refresh" type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg><span>Refresh</span></button>
         </div>
 
+        <h2 class="feed">Recent activity</h2>
         <div id="state" role="status" aria-live="polite"></div>
         <div class="list" id="list"></div>
         <p class="filtered" id="filtered"></p>
@@ -331,6 +401,24 @@ border-bottom:1px solid rgba(33,64,95,.6)}
 </div>
 
 <script>
+// Only the dashboard palette is stored. Never include visitor data.
+(() => {
+  const key = 'apiwatch-finish';
+  const choices = document.querySelectorAll('.finishes button');
+  function apply(value) {
+    const style = ['blue', 'wine', 'plaid'].includes(value) ? value : 'blue';
+    document.documentElement.dataset.finish = style;
+    document.querySelector('meta[name="theme-color"]').content =
+      getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
+    choices.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === style)));
+  }
+  try { apply(localStorage.getItem(key)); } catch { apply('blue'); }
+  choices.forEach(b => b.addEventListener('click', () => {
+    apply(b.dataset.style);
+    try { localStorage.setItem(key, b.dataset.style); } catch { /* session only */ }
+  }));
+})();
+
 /* Config: point this at your deployed Worker. */
 const API = 'https://api-visitor-alerts.corlinllc.workers.dev';
 
@@ -436,10 +524,10 @@ function cardHtml(v) {
   const label = 'Visitor, ' + v.place + ', last active ' + ago(v.last_at) + ', ' + (BADGE[v.tier] || '')
     + (v.returning ? ', returning' : '') + (v.new_intake ? ', new intake' : '') + (v.live ? ', on the site now' : '');
   return '<a class="vcard ' + tierClass(v) + sel + '" href="?v=' + esc(v.id) + '" data-v="' + esc(v.id) + '" aria-label="' + esc(label) + '">'
-    + '<div class="vc-top"><span class="vc-path">' + esc(v.path) + '</span>'
+    + '<div class="vc-top"><span class="vc-path">' + esc(v.place) + '</span>'
     + '<span class="vc-ago" data-at="' + v.last_at + '" title="' + esc(v.last_label) + '">' + ago(v.last_at) + '</span>'
     + '<svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true">' + I.chev + '</svg></div>'
-    + '<div class="vc-meta">' + esc(v.place) + ' &middot; ' + esc(v.source_line) + '</div>'
+    + '<div class="vc-meta">' + esc(v.source_line) + ' &middot; ' + esc(v.path === '/' ? 'Home' : v.path) + '</div>'
     + '<div class="badges">' + badgesHtml(v) + '</div>'
     + '<div class="vc-metrics">'
     + '<div class="m">' + ico('person') + '<div><b>' + esc(v.visits_line) + '</b><span>' + esc(v.visits_sub) + '</span></div></div>'
