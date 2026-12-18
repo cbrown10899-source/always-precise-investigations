@@ -258,6 +258,15 @@
     .art{aspect-ratio:4/3}
     .hero-actions{grid-template-columns:minmax(0,1fr)}
   }
+
+  .home-hero .wrap{position:relative}
+  .reel{max-width:560px;margin:24px auto 0}
+  .reel video{display:block;aspect-ratio:16/9;width:100%;background:#10243b;border-radius:14px;box-shadow:0 12px 30px #08142344;outline:1px solid #dcba7e80}
+  .reel figcaption{display:flex;justify-content:space-between;align-items:center;color:#eff3f7;font-size:14px;gap:8px;padding-top:5px}
+  .reel button{min-height:44px;min-width:56px;border:none;cursor:pointer;font:bold 14px Arial;color:#f4ce91;background:transparent;padding:0 5px}
+  @media(min-width:1040px){
+    .reel{position:absolute;right:20px;bottom:10px;width:calc(100% - 676px);margin:0}
+  }
 </style>
 </head>
 <body class="home has-actions">
@@ -305,6 +314,10 @@
     </div>
     <p class="hero-support"><a href="/inquiry/">Can’t talk now? Request a text or a call later.</a></p>
     <p class="hero-trust">Licensed &amp; insured · Va DCJS #11-9159 · Serving Greater Lynchburg and Central Virginia since 2014</p>
+    <figure class="reel">
+      <video aria-label="Infidelity and child custody investigations. Illustrative scenes of a meeting, a pickup, weekend supervision checks and a late-night visitor. Call (434) 907-0975." muted playsinline loop preload="none" poster="/assets/investigations-v1.webp" src="/assets/investigations-v1.mp4" controls></video>
+      <figcaption>AI dramatization · 53 seconds<button type="button" hidden>Play</button></figcaption>
+    </figure>
   </div>
 </section>
 
@@ -584,5 +597,40 @@
 </script>
 
 <script src="/beacon.js" defer></script>
+<script>
+(() => {
+  const reel = document.querySelector('.reel');
+  const video = reel.querySelector('video');
+  const button = reel.querySelector('button');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let manualPause = false;
+  let visible = false;
+  video.muted = true;
+  video.controls = false;
+  button.hidden = false;
+  const sync = () => { button.textContent = video.paused ? 'Play' : 'Pause'; };
+  const play = () => video.play().catch(sync);
+  video.addEventListener('play', sync);
+  video.addEventListener('pause', sync);
+  video.addEventListener('error', () => { reel.hidden = true; });
+  button.addEventListener('click', () => {
+    manualPause = !video.paused;
+    if (manualPause) video.pause();
+    else play();
+  });
+  function update() {
+    if (!visible || document.hidden) video.pause();
+    else if (!manualPause && !motion.matches && !navigator.connection?.saveData) play();
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.35;
+      update();
+    }, { threshold: [0, 0.35] }).observe(video);
+    document.addEventListener('visibilitychange', update);
+    motion.addEventListener?.('change', () => { if (motion.matches) video.pause(); });
+  }
+})();
+</script>
 </body>
 </html>
