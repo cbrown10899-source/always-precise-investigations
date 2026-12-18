@@ -68,6 +68,8 @@ assets/card-private.webp
 # empty chairs. Bump the ?v= in index.html whenever either file is replaced.
 assets/child-custody-photo.webp
 assets/spouse-relationship-photo.webp
+assets/investigations-v1.webp
+assets/investigations-v1.mp4
 
 # --- service pages -----------------------------------------------------------
 insurance-investigations/index.html
