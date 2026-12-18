@@ -358,6 +358,32 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
   .entry .vcard{grid-template-columns:0 minmax(0,1fr) auto;column-gap:4px}
   .entry .vc-path{font-size:16px}
 }
+/* Leave space below the iOS status-bar fade, including in standalone mode. */
+@media(max-width:979.98px){
+  header{padding-top:calc(var(--safe-top) + 27px)}
+  .brand,.crest{color:#ffe3aa}
+}
+.foreign-ip{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;margin:2px 0 2px 5px;
+  color:#921627;background:#ffe8e7;border:1px solid #cc6269;border-radius:5px;
+  padding:2px 6px;font:700 11px/1.35 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}
+.foreign-ip::before{content:"";background:#cb1327;width:8px;height:8px;border-radius:50%}
+.d-loc-top>div:first-of-type{min-width:0}
+/* Heritage Navy Tartan, scaled to the compact register. */
+:root[data-finish="heritage-navy"]{
+  --bands:#5c749254 0 12px,transparent 12px 14px,#cda86c88 14px 15px,transparent 15px 18px,
+    #14342c70 18px 32px,#03081277 32px 35px,#84283499 35px 36px,#03081277 36px 39px,#14342c70 39px 53px,
+    transparent 53px 61px,#3c506e66 61px 66px,transparent 66px 74px,#3c506e66 74px 79px,
+    transparent 79px 87px,#14342c70 87px 101px,#03081277 101px 104px,#84283499 104px 105px,#03081277 105px 108px,
+    #14342c70 108px 122px,transparent 122px 125px,#cda86c88 125px 126px,transparent 126px 128px;
+  --finish:linear-gradient(110deg,#284e7a77,#11294966),repeating-linear-gradient(45deg,#d6c4a00b 0 1px,#00040e14 1px 2px,transparent 2px 4px),
+    repeating-linear-gradient(90deg,var(--bands)),repeating-linear-gradient(0deg,var(--bands)),linear-gradient(115deg,#20344e,#0d1c32);
+  --hdr:#09162a;--cyan:#20344e;--cyan-2:#12233b;--white:#0d1c32
+}
+.finishes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 6px}
+.finishes [data-style=heritage-navy]:before{background:repeating-linear-gradient(90deg,#5c749278 0 4px,transparent 4px 6px,#cda86c 6px 7px,transparent 7px 14px),repeating-linear-gradient(0deg,#5c749278 0 4px,transparent 4px 6px,#cda86c 6px 7px,transparent 7px 14px),#0d1c32}
+.finishes button:before{flex-shrink:0}
+@media(max-width:374px){.finishes{grid-template-columns:4fr 6fr}.finishes button{font-size:12px}}
+@media(min-width:600px) and (max-width:979px){.finishes{grid-template-columns:1fr 1fr 1fr 1.6fr}}
 </style>
 </head>
 <body>
@@ -405,6 +431,7 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
           <button type="button" data-style="blue" aria-pressed="true">Navy</button>
           <button type="button" data-style="wine" aria-pressed="false">Burgundy</button>
           <button type="button" data-style="plaid" aria-pressed="false">Tartan</button>
+          <button type="button" data-style="heritage-navy" aria-pressed="false">Heritage Navy Tartan</button>
         </div>
         <div class="card offer" id="faceOffer" style="display:none">
           <div>
@@ -435,7 +462,7 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
         <p class="note" id="note">
           First visits only. Same-day repeats are excluded from the count. Known bots and excluded browsers are filtered out. A visit can still come from a test or an unrecognized bot. You are alerted when someone starts a visit,
           when a visitor becomes High intent, and when an intake is submitted &mdash;
-          never for a refresh or another page. Locations are approximate (from the
+          never for a refresh or another page. Red Non-US labels indicate the network country, which may reflect a VPN. Locations are approximate (from the
           network, not the device). Add this page to your Home Screen to keep
           notifications working when the browser is closed.
         </p>
@@ -456,7 +483,7 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
   const key = 'apiwatch-finish';
   const choices = document.querySelectorAll('.finishes button');
   function apply(value) {
-    const style = ['blue', 'wine', 'plaid'].includes(value) ? value : 'blue';
+    const style = ['blue', 'wine', 'plaid', 'heritage-navy'].includes(value) ? value : 'blue';
     document.documentElement.dataset.finish = style;
     document.querySelector('meta[name="theme-color"]').content =
       getComputedStyle(document.documentElement).getPropertyValue('--hdr').trim();
@@ -538,6 +565,24 @@ const ST = {
 };
 const wide = () => window.matchMedia('(min-width:980px)').matches;
 
+// Use the session's network country only. Keep US territories consistent
+// with the Worker's HOME_COUNTRIES and never infer origin from a city.
+function foreignCode(v) {
+  const code = String(v.country || '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(code) || ['US','PR','GU','VI','AS','MP','XX','ZZ','EU','UN'].includes(code)) return '';
+  try {
+    if (regionNames && !regionNames.of(code)) return '';
+  } catch (_) { return ''; }
+  return code;
+}
+let regionNames;
+try { regionNames = new Intl.DisplayNames(['en'], { type:'region', fallback:'none' }); } catch (_) {}
+function ipBadge(v) {
+  const code = foreignCode(v);
+  if (!code) return '';
+  return '<span class="foreign-ip" title="Approximate IP location: ' + esc(regionNames ? regionNames.of(code) : code) + '">Non-US · ' + esc(code) + '</span>';
+}
+
 function badgesHtml(v) {
   let h = '';
   if (v.live) h += '<span class="badge live">Live now</span>';
@@ -583,7 +628,7 @@ $('filters').addEventListener('click', e => {
 });
 function cardHtml(v) {
   const sel = ST.open === v.id ? ' sel' : '';
-  const label = 'Visitor, ' + v.place + ', last active ' + ago(v.last_at) + ', ' + (BADGE[v.tier] || '')
+  const label = 'Visitor, ' + v.place + (foreignCode(v) ? ', non-US IP ' + foreignCode(v) : '') + ', last active ' + ago(v.last_at) + ', ' + (BADGE[v.tier] || '')
     + (v.returning ? ', returning' : '') + (v.new_intake ? ', new intake' : '') + (v.live ? ', on the site now' : '');
   const id = esc(v.id), show = expanded.has(v.id);
   const primary = v.live ? '<span class="badge live">Live now</span>'
@@ -595,7 +640,7 @@ function cardHtml(v) {
   return '<div class="entry' + (show ? ' expanded' : '') + '">'
     + '<a class="vcard ' + tierClass(v) + sel + '" href="?v=' + id + '" data-v="' + id + '" aria-label="' + esc(label) + '" aria-describedby="metrics-' + id + '">'
     + '<span class="monogram" aria-hidden="true">' + esc(Array.from(v.place || '?')[0]) + '</span>'
-    + '<span class="vc-path">' + esc((v.place || '').replace(/, Virginia$/, '')) + '</span>'
+    + '<span class="vc-path">' + esc((v.place || '').replace(/, Virginia$/, '')) + ipBadge(v) + '</span>'
     + '<span class="vc-ago" data-at="' + v.last_at + '" title="' + esc(v.last_label) + '">' + ago(v.last_at) + '</span>'
     + '<div class="vc-meta">' + esc(v.source_line) + ' &middot; ' + esc(v.path === '/' ? 'Home' : v.path) + '</div>'
     + '<div class="badges">' + primary + '</div><div class="badges extra">' + extra + '</div>'
@@ -619,7 +664,7 @@ function legacyHtml(data) {
     const place = [v.city, v.region].filter(Boolean).join(', ') || v.country || 'Location unavailable';
     return '<div class="vcard' + (hot ? ' t-high' : '') + '">'
       + '<div class="vc-top"><span class="vc-path">' + esc(v.path) + '</span><span class="vc-ago" data-at="' + v.t + '">' + ago(v.t) + '</span></div>'
-      + '<div class="vc-meta">' + esc(place) + (v.ref ? ' &middot; from ' + esc(v.ref) : ' &middot; Direct') + '</div>'
+      + '<div class="vc-meta">' + esc(place) + ipBadge(v) + (v.ref ? ' &middot; from ' + esc(v.ref) : ' &middot; Direct') + '</div>'
       + '<div class="badges">' + (live ? '<span class="badge live">Live now</span>' : '')
       + (hot ? '<span class="badge high">High intent</span>' : '') + (v.returning ? '<span class="badge ret">Returning</span>' : '') + '</div>'
       + '</div>';
@@ -661,7 +706,7 @@ function journeyHtml(d) {
   let h = '';
   if (d.visitor.earlier_visits) h += '<p class="visit-h">' + d.visitor.earlier_visits + ' earlier visit' + (d.visitor.earlier_visits === 1 ? '' : 's') + ' not shown</p>';
   d.journey.forEach((vis) => {
-    h += '<p class="visit-h">Visit ' + vis.n + ' &middot; ' + esc(vis.date) + ' &middot; ' + esc(vis.source_line) + ' &middot; times ' + esc(vis.zone) + '</p>';
+    h += '<p class="visit-h">Visit ' + vis.n + ' &middot; ' + esc(vis.date) + ipBadge(vis) + ' &middot; ' + esc(vis.source_line) + ' &middot; times ' + esc(vis.zone) + '</p>';
     h += '<ol class="journey">';
     vis.rows.forEach((r, i) => {
       const last = i === vis.rows.length - 1 ? ' last' : '';
@@ -695,7 +740,7 @@ function detailHtml(d) {
   return '<div class="d-wrap">'
     + '<h2 class="vh" id="dhead" tabindex="-1">Visitor in ' + esc(v.place) + '</h2>'
     + '<div class="card d-loc ' + tc + '"><div class="d-loc-top">' + PIN
-    + '<div><div class="place">' + esc(v.place) + '</div><div class="muted">Approximate location (IP)</div></div>'
+    + '<div><div class="place">' + esc(v.place) + ipBadge(v) + '</div><div class="muted">Approximate location (IP)</div></div>'
     + '<div class="d-ago"><b data-at="' + v.last_at + '" title="' + esc(v.last_label) + '">' + ago(v.last_at) + '</b><span>Last active</span></div></div>'
     + '<div class="badges">' + badgesHtml(v) + '</div>'
     + (v.live ? '<div class="live-line">● On the site now &middot; ' + esc(v.current_label) + ' (' + esc(v.path) + ')</div>' : '')
