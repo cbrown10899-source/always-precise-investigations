@@ -315,6 +315,49 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
 .finishes [aria-pressed=true]{border-color:var(--cyan);font-weight:700;color:var(--cyan)}
 .vcard.t-high,.d-loc.t-high{border-color:#f2b84b}
 .score-n.t-high{color:#f2b84b;background:var(--hdr);border-radius:6px;padding:4px 6px;text-align:center;font-size:clamp(42px,13vw,60px)}
+/* Compact register. Keep the journey link separate from the disclosure. */
+@media(max-width:979.98px){
+  #app{padding-top:0}
+  .dashboard-wrap{padding-inline:0}
+  .dashboard-wrap .gate,#detail,#listcol> :not(.ledger):not(.finishes){margin-inline:calc(16px + var(--safe-l)) calc(16px + var(--safe-r))}
+  .dashboard-wrap .gate{margin-inline:auto;padding-inline:calc(16px + var(--safe-l)) calc(16px + var(--safe-r))}
+  #listcol .ledger,#listcol .finishes{margin-inline:0;padding-inline:calc(16px + var(--safe-l)) calc(16px + var(--safe-r))}
+  .ledger{border:0;border-radius:0;border-bottom:3px double #c8a569;padding-block:13px}
+  .ledger:before{display:none}
+  .finishes{margin-top:0;background:#f3ead9;border-bottom:1px solid #dacbad}
+  .ledger .totals strong{font-size:30px}
+}
+.totals>div{display:flex;flex-direction:column-reverse}
+.totals .caption{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500}
+#filters:not([hidden]){display:flex;margin-top:4px}
+#filters button{flex:1;padding:4px 0;border:0;border-radius:0;border-bottom:2px solid transparent;background:transparent;font-size:13px;color:var(--muted)}
+#filters [aria-pressed=true]{color:var(--cyan-2);font-weight:700;border-color:currentColor}
+.list:not(.legacy){gap:0;margin:0;border-top:1px solid var(--line-2)}
+.entry{position:relative;border-bottom:1px solid var(--line)}
+.entry .vcard{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 9px;align-items:center;border:0;border-radius:0;background:none;box-shadow:none;padding:13px 44px 13px 0}
+.entry .vcard.t-high{border-top:2px solid #f2b84b}
+.entry .vcard.t-intake{border-top:2px solid var(--coral)}
+.entry .vcard.sel,.entry .vcard:hover,.entry.expanded{background:#fffbf1}
+.entry .vcard.sel{box-shadow:inset 0 -2px var(--cyan)}
+.monogram{grid-row:1/3;display:grid;place-items:center;color:var(--cyan);height:34px;background:#f3ead7;border:1px solid #cfb78e;border-radius:50%;font:italic 17px var(--serif)}
+.t-high .monogram{background:var(--hdr);color:#efd29a}
+.entry .vc-path{grid-column:2;grid-row:1;font-size:17px}
+.entry .vc-meta{grid-column:2;grid-row:2;margin:0;font-size:12px}
+.entry .vc-ago{grid-column:3;grid-row:2;text-align:right;font-size:12px}
+.entry .badges{grid-column:3;grid-row:1;margin:0;justify-content:end}
+.entry .badge{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;padding:0;background:none;border:0}
+.entry .extra{grid-column:2/-1;grid-row:3;justify-content:start;margin-top:4px}
+.entry .extra:empty{display:none}
+.entry .vc-metrics{grid-column:1/-1;grid-row:4;margin-right:-44px}
+.entry .expand{position:absolute;right:0;top:8px;width:44px;height:46px;padding:0;background:none;border:0;color:var(--gold)}
+.expand svg{transform:rotate(90deg)}
+.expanded .expand svg{transform:rotate(-90deg)}
+.entry .expand:focus-visible{outline-offset:-4px}
+@media(max-width:379px){
+  .entry .monogram{display:none}
+  .entry .vcard{grid-template-columns:0 minmax(0,1fr) auto;column-gap:4px}
+  .entry .vc-path{font-size:16px}
+}
 </style>
 </head>
 <body>
@@ -325,7 +368,7 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
   <button id="signout" class="outline" type="button" style="display:none">Sign out</button>
 </div></header>
 
-<div class="wrap">
+<div class="wrap dashboard-wrap">
 
   <section class="gate" id="excludeSetup" hidden>
     <h2 id="excludeTitle"></h2>
@@ -349,20 +392,20 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
   <main id="app" style="display:none">
     <div class="cols">
       <section id="listcol" aria-label="Visitors">
-        <div class="finishes" role="group" aria-label="Dashboard theme">
-          <button type="button" data-style="blue" aria-pressed="true">Navy</button>
-          <button type="button" data-style="wine" aria-pressed="false">Burgundy</button>
-          <button type="button" data-style="plaid" aria-pressed="false">Tartan</button>
-        </div>
         <div class="ledger">
           <div class="totals">
             <div><div class="caption"><span class="dot" id="dot"></span>Online now</div><strong id="online">0</strong></div>
             <div><div class="caption">Today</div><strong id="today">0</strong></div>
             <div><div class="caption">30 days</div><strong id="v30">0</strong></div>
           </div>
-          <p>First visits only &middot; Same-day repeats excluded</p>
+
         </div>
 
+        <div class="finishes" role="group" aria-label="Dashboard theme">
+          <button type="button" data-style="blue" aria-pressed="true">Navy</button>
+          <button type="button" data-style="wine" aria-pressed="false">Burgundy</button>
+          <button type="button" data-style="plaid" aria-pressed="false">Tartan</button>
+        </div>
         <div class="card offer" id="faceOffer" style="display:none">
           <div>
             <b>Skip the passcode next time</b>
@@ -379,13 +422,18 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
           <button id="refresh" type="button"><svg class="ico" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg><span>Refresh</span></button>
         </div>
 
-        <h2 class="feed">Recent activity</h2>
+        <h2 class="feed">Visitor register</h2>
+        <div id="filters" role="group" aria-label="Filter visitor register" hidden>
+          <button type="button" data-filter="all" aria-pressed="true">All visits</button>
+          <button type="button" data-filter="returning" aria-pressed="false">Returning</button>
+          <button type="button" data-filter="high" aria-pressed="false">High intent</button>
+        </div>
         <div id="state" role="status" aria-live="polite"></div>
         <div class="list" id="list"></div>
         <p class="filtered" id="filtered"></p>
 
         <p class="note" id="note">
-          Known bots and excluded browsers are filtered out. A visit can still come from a test or an unrecognized bot. You are alerted when someone starts a visit,
+          First visits only. Same-day repeats are excluded from the count. Known bots and excluded browsers are filtered out. A visit can still come from a test or an unrecognized bot. You are alerted when someone starts a visit,
           when a visitor becomes High intent, and when an intake is submitted &mdash;
           never for a refresh or another page. Locations are approximate (from the
           network, not the device). Add this page to your Home Screen to keep
@@ -521,21 +569,43 @@ function renderSummary(data) {
     : '';
 }
 
+let registerFilter = 'all';
+const expanded = new Set();
+function matchesFilter(v) {
+  return registerFilter === 'all' || (registerFilter === 'returning' ? v.returning : v.tier === 'high');
+}
+$('filters').addEventListener('click', e => {
+  const b = e.target.closest('[data-filter]');
+  if (!b) return;
+  registerFilter = b.dataset.filter;
+  $('filters').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', String(el === b)));
+  renderList();
+});
 function cardHtml(v) {
   const sel = ST.open === v.id ? ' sel' : '';
   const label = 'Visitor, ' + v.place + ', last active ' + ago(v.last_at) + ', ' + (BADGE[v.tier] || '')
     + (v.returning ? ', returning' : '') + (v.new_intake ? ', new intake' : '') + (v.live ? ', on the site now' : '');
-  return '<a class="vcard ' + tierClass(v) + sel + '" href="?v=' + esc(v.id) + '" data-v="' + esc(v.id) + '" aria-label="' + esc(label) + '">'
-    + '<div class="vc-top"><span class="vc-path">' + esc(v.place) + '</span>'
+  const id = esc(v.id), show = expanded.has(v.id);
+  const primary = v.live ? '<span class="badge live">Live now</span>'
+    : v.returning && v.tier === 'browsing' ? '<span class="badge ret">Returning</span>'
+    : '<span class="badge ' + esc(v.tier) + '">' + esc(BADGE[v.tier] || v.tier_label) + '</span>';
+  const extra = (v.live || (v.returning && v.tier === 'browsing') ? '<span class="badge ' + esc(v.tier) + '">' + esc(BADGE[v.tier] || v.tier_label) + '</span>' : '')
+    + (v.returning && (v.live || v.tier !== 'browsing') ? '<span class="badge ret">Returning</span>' : '')
+    + (v.new_intake ? '<span class="badge intake">New intake</span>' : '');
+  return '<div class="entry' + (show ? ' expanded' : '') + '">'
+    + '<a class="vcard ' + tierClass(v) + sel + '" href="?v=' + id + '" data-v="' + id + '" aria-label="' + esc(label) + '" aria-describedby="metrics-' + id + '">'
+    + '<span class="monogram" aria-hidden="true">' + esc(Array.from(v.place || '?')[0]) + '</span>'
+    + '<span class="vc-path">' + esc((v.place || '').replace(/, Virginia$/, '')) + '</span>'
     + '<span class="vc-ago" data-at="' + v.last_at + '" title="' + esc(v.last_label) + '">' + ago(v.last_at) + '</span>'
-    + '<svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true">' + I.chev + '</svg></div>'
     + '<div class="vc-meta">' + esc(v.source_line) + ' &middot; ' + esc(v.path === '/' ? 'Home' : v.path) + '</div>'
-    + '<div class="badges">' + badgesHtml(v) + '</div>'
-    + '<div class="vc-metrics">'
+    + '<div class="badges">' + primary + '</div><div class="badges extra">' + extra + '</div>'
+    + '<div id="metrics-' + id + '" class="vc-metrics' + (show ? '' : ' vh') + '">'
+    + '<span class="vh">' + esc(v.place) + '</span>'
     + '<div class="m">' + ico('person') + '<div><b>' + esc(v.visits_line) + '</b><span>' + esc(v.visits_sub) + '</span></div></div>'
     + '<div class="m">' + ico('clock') + '<div><b>' + esc(v.engaged_label) + '</b><span>on site</span></div></div>'
     + '<div class="m">' + ico('doc') + '<div><b>' + esc(v.activity_line) + '</b><span>' + esc(v.activity_sub) + '</span></div></div>'
-    + '</div></a>';
+    + '</div></a><button class="expand" type="button" aria-controls="metrics-' + id + '" aria-expanded="' + show
+    + '" aria-label="Visit summary for ' + esc(v.place) + '">' + ico('chev') + '</button></div>';
 }
 
 /* The page-view log, for when journeys are not switched on: the dashboard as
@@ -558,6 +628,7 @@ function legacyHtml(data) {
 
 function renderList() {
   const list = $('list'), state = $('state');
+  $('filters').hidden = ST.journeys !== 'ready';
   list.classList.toggle('legacy', ST.journeys !== 'ready');
   if (ST.journeys && ST.journeys !== 'ready') {
     state.innerHTML = ST.journeys === 'error'
@@ -573,8 +644,10 @@ function renderList() {
   }
   if (!ST.visitors) { state.textContent = 'Loading visitors…'; list.innerHTML = ''; return; }
   state.textContent = '';
-  list.innerHTML = ST.visitors.length
-    ? ST.visitors.map(cardHtml).join('')
+  const visible = ST.visitors.filter(matchesFilter);
+  list.innerHTML = visible.length
+    ? visible.map(cardHtml).join('')
+    : ST.visitors.length ? '<div class="empty">No visits match this filter.</div>'
     : '<div class="empty">No visitors in the last 30 days.</div>';
 }
 
@@ -753,6 +826,9 @@ function lock(msg) {
   localStorage.removeItem('apiwatch-token');
   localStorage.removeItem(CRED_KEY);
   token = '';
+  expanded.clear();
+  registerFilter = 'all';
+  $('filters').querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.filter === 'all')));
   clearInterval(timer);
   $('gate').style.display = 'block';
   $('app').style.display = 'none';
@@ -788,6 +864,15 @@ window.addEventListener('popstate', (e) => {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && token && $('app').style.display === 'block') load(); });
 
 $('list').addEventListener('click', (e) => {
+  const toggle = e.target.closest('.expand');
+  if (toggle) {
+    const entry = toggle.closest('.entry'), id = entry.querySelector('a').dataset.v;
+    const show = entry.classList.toggle('expanded');
+    if (show) expanded.add(id); else expanded.delete(id);
+    entry.querySelector('.vc-metrics').classList.toggle('vh', !show);
+    toggle.setAttribute('aria-expanded', String(show));
+    return;
+  }
   const a = e.target.closest('a.vcard[data-v]');
   if (!a) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;   // a new tab keeps working
