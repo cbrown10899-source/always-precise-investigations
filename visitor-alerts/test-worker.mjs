@@ -1037,6 +1037,12 @@ let VISITOR_A = null;
   for (const [cf] of places) { tick(1000); await page(env, tok('place' + i), 'pvPlace' + String(i).padStart(3, '0'), '/', { cf, ip: '198.51.100.' + (60 + i) }); i++; }
   const list = await (await call(authed('/visitors'), env)).json();
   const got = (list.visitors || []).map((v) => v.place).reverse();
+  const gb = list.visitors.find(v => v.country === 'GB');
+  ok('the register carries the session country separately from its place', !!gb && gb.place === 'United Kingdom');
+  if (gb) {
+    const detail = await (await call(authed('/visitor?id=' + gb.id), env)).json();
+    ok('the visitor and each visit carry their IP country', detail.visitor.country === 'GB' && detail.journey[0].country === 'GB');
+  }
   ok('the place falls back from city to state to country to "Location unavailable"', JSON.stringify(got) === JSON.stringify(places.map((p) => p[1])), JSON.stringify(got));
   ok('the newest visitor is first', (list.visitors || [{}])[0].place === 'Location unavailable');
   ok('a visitor seen in the last three minutes is live', (list.visitors || []).length === 4 && list.visitors.every((v) => v.live === true));
