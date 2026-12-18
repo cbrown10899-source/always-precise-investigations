@@ -980,7 +980,7 @@ function visitorCard(r, now) {
     live: now - Number(r.seen_at || r.last_at) < ACTIVE_MS,
     last_at: Number(r.last_at),
     last_label: stamp(Number(r.last_at)).full,
-    place: placeOf(r),
+    place: placeOf(r), country: r.country || null,
     source: r.source || 'Direct',
     source_line: sourceLine(r.source),
     returning: visits >= 2,
@@ -1084,7 +1084,7 @@ async function handleVisitor(env, url) {
     return {
       n: firstNo + i,
       date: st.date, zone: st.zone, started_label: st.full,
-      source: s.source || 'Direct', source_line: sourceLine(s.source), place: placeOf(s),
+      source: s.source || 'Direct', source_line: sourceLine(s.source), place: placeOf(s), country: s.country || null,
       landing: s.landing_path, engaged_label: durLabel(s.engaged_ms),
       rows,
     };
