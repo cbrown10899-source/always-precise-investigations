@@ -29697,6 +29697,24 @@ function caseSheetDoc(caseNo){
   return d.documents.find(x => x.kind === "rate_sheet" && x.ok) || null;
 }
 
+/* A sheet this case's client really did sign, when it is NOT the newest one.
+   A resend must not hide the signature on the document before it, and that
+   signature must not be shown as though it covered the newer terms. */
+function earlierSignedSheet(caseNo, newest){
+  const d = DOCS[caseNo];
+  if(!newest || sheetSigned(newest) || !d || !Array.isArray(d.documents)) return null;
+  return d.documents.find(x => x.kind === "rate_sheet" && x.ok && x.doc_id !== newest.doc_id
+    && sheetSigned(x)) || null;
+}
+/* A LINK IS NOT A SIGNATURE: a submission can carry the token unsigned. */
+function sheetSigned(d){ const a = d && d.accepted; return !!(a && (a.signed || a.signed_name)); }
+function sheetSignedHtml(d){
+  const a = d.accepted, sig = safeImage(a.signature);
+  return `${esc(a.signed_name || "")} &middot; ${esc(when(a.accepted_at))}
+    ${a.case_no && a.case_no !== WS_CASE ? `<div class="optn">Signed on submission ${esc(a.case_no)}</div>` : ""}
+    ${sig ? `<div><img class="sig" src="${esc(sig)}" alt="signature on this rate sheet"></div>` : ""}`;
+}
+
 function crRow(label, state, detail, act, data){
   const mark = state === "yes" ? "&#10003;" : state === "no" ? "&#8212;" : "&#9679;";
   const tone = state === "yes" ? "ok" : state === "no" ? "muted" : "warn";
@@ -29721,7 +29739,7 @@ function clientRecordHtml(s){
   const failed = DOCS_ERR[caseNo];
   const loaded = DOCS[caseNo];
   const doc = caseSheetDoc(caseNo);
-  const acc = doc && doc.accepted ? doc.accepted : null;
+  const acc = sheetSigned(doc) ? doc.accepted : null;
 
   /* THE INTAKE AND THE RETAINER COME FROM WHAT THE PAGE ALREADY HOLDS, so the
      strip costs one read and not three. */
@@ -33138,7 +33156,7 @@ function assocSheetHtml(){
       <button class="linklike" data-act="tab" data-tab="sheets">Prepare one</button></p>`;
   }
   const terms = (d.terms && d.terms.lines) || [];
-  const acc = d.accepted;
+  const before = earlierSignedSheet(WS_CASE, d);
   return `${head}
   <dl class="detail">
     <dt>Type</dt><dd>${esc(d.send_context || "")}${d.legal_service ? ` &middot; ${esc(d.legal_service)}` : ""}</dd>
@@ -33153,8 +33171,12 @@ function assocSheetHtml(){
     ${terms.length ? `<dt>Terms as sent</dt><dd>${terms.map(l =>
       `<div${l.tone === "term" ? ' style="font-weight:700"' : ""}>${esc(l.text)}</div>`).join("")}</dd>` : ""}
     <dt>Sent</dt><dd>${esc(when(d.sent_at))} &middot; ${esc(d.recipient || "")}</dd>
-    <dt>Signed</dt><dd>${acc ? `${esc(acc.signed_name || "")} &middot; ${esc(when(acc.accepted_at))}`
-      : "Not linked to this document"}</dd>
+    <dt>Signed</dt><dd>${sheetSigned(d) ? sheetSignedHtml(d)
+      : d.intake_included ? "Not signed yet. Waiting for the client to sign through the link in this email."
+      : "Not signed. This rate sheet was sent without an intake link, so there was nowhere to sign."}</dd>
+    ${before ? `<dt>Earlier rate sheet, signed</dt><dd>${sheetSignedHtml(before)}
+      <div class="optn">That signature covers the sheet sent ${esc(when(before.sent_at))}, not this one.</div>
+      <button class="linklike" data-act="docOpen" data-doc="${esc(before.doc_id)}">View the signed one</button></dd>` : ""}
   </dl>
   <button class="btn sm" data-act="docOpen" data-doc="${esc(d.doc_id)}">View rate sheet as sent</button>`;
 }
