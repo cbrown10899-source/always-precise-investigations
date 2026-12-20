@@ -119,6 +119,19 @@ directory is never deployed.
   by data), the Client Intakes header, the link-ready panel and a prepared intake's
   record.
 
+## Contract Send terms (owner, 2026-12-15)
+
+- **C1: The hourly rate is set per client.** Optional on the Contract Send form; blank is the
+  standard private rate. `clientIntakeHourly` validates it and refuses a bad figure by name. It
+  is stored in the link's existing `hourly_cents`, so it locks with the other terms.
+- **C2: The case bills at the signed rate.** On submit, a rate other than the standard one is
+  written to the new case's `case_settings.client_hourly` in the same transaction, conditional on
+  the claim and never over an existing row. A standard contract writes nothing there.
+- **C3: The fillable PDF prints only the agreed terms.** No list of other retainers. The
+  retainer, non-refundable portion, rate and daily minimum sit in section 7 with an agreement
+  sentence, above the signature in section 8. The office block holds payment tracking only.
+- No schema change. Links made before this keep the terms they were made with.
+
 ## Schema
 
 `client_intake_link`, `client_intake_event`, `client_intake_payopt` — additive, no CHECKs, guarded through

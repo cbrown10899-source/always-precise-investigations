@@ -32057,7 +32057,18 @@ function ciCents(raw){
    same three rules the Worker applies, so the screen says the reason before
    the request does. The non-refundable amount is the office's own figure:
    nothing here derives it from the retainer. */
+/* The hourly rate for this client. Blank is the standard rate; the Worker
+   validates the same figure again and its word is final. */
+function ciHourly(f){
+  const o = CI.options || {}, raw = String((f && f.hourly) || "").trim();
+  if(!raw || !o.custom_hourly) return { cents: o.hourly_cents || 0 };
+  const c = ciCents(raw);
+  return c === null || c <= 0 || c > 100000
+    ? { err: "Enter the hourly rate as a dollar amount above zero and up to 1000, like 125 or 112.50." } : { cents: c };
+}
 function ciChoice(f){
+  const hr = ciHourly(f);
+  if(hr.err) return { err: hr.err };
   if(!f || !f.choice) return { err: "Choose a retainer." };
   let ret;
   if(f.choice === "custom"){
@@ -32123,6 +32134,7 @@ function ciNewForm(src){
     : { id: null, client_name: "", client_phone: "", client_email: "", choice: "",
         custom: "", nr: "", pay: false, payM: "both", confirm: false, err: "" };
   CI_FORM.min_hours = src && src.min_hours || "";
+  CI_FORM.hourly = src && src.hourly_cents ? String(src.hourly_cents / 100) : "";
   CI_SENT = null; CI_OPEN = null; CI_PREVIEW = null; CI_MSG = ""; CI_ERR = ""; PO = null;
 }
 
@@ -32284,7 +32296,7 @@ function ciCollect(){
   if(!CI_FORM) return;
   const g = id => { const e = $(id); return e ? e.value : undefined; };
   for(const [k, id] of [["client_name", "ci_name"], ["client_phone", "ci_phone"],
-      ["client_email", "ci_email"], ["custom", "ci_custom"], ["nr", "ci_nr"]]){
+      ["client_email", "ci_email"], ["custom", "ci_custom"], ["nr", "ci_nr"], ["hourly", "ci_hourly"]]){
     const v = g(id); if(v !== undefined) CI_FORM[k] = v;
   }
   const c = $("ci_confirm"); if(c) CI_FORM.confirm = c.checked;
@@ -32298,7 +32310,7 @@ function ciLiveHtml(){
   const o = CI.options || {};
   return `<div class="ci-sum"><div><span>Retainer</span><b>${esc(a)}</b></div>
     <div><span>Non-refundable portion</span><b>${esc(b)}</b></div>
-    <div><span>Rate</span><b>${esc(ciMoney(o.hourly_cents || 0))}/hr</b></div>
+    <div><span>Rate</span><b>${esc(ciMoney(ciHourly(CI_FORM).cents || 0))}/hr</b></div>
     <div><span>Minimum</span><b>${esc(String(CI_FORM.min_hours || o.min_hours || ""))}-hour minimum per surveillance day</b></div></div>`;
 }
 
@@ -32329,6 +32341,9 @@ function ciFormHtml(){
     <label class="f"><span>Non-refundable portion</span>
       <input id="ci_nr" inputmode="decimal" data-act-input="ciCollect" autocomplete="off" placeholder="Amount for this client" value="${esc(f.nr || "")}">
       <span class="hint">Enter the amount for this client &mdash; from zero up to the full retainer. It is not calculated for you.</span></label>
+    ${o.custom_hourly ? `<label class="f"><span>Hourly rate</span>
+      <input id="ci_hourly" inputmode="decimal" data-act-input="ciCollect" autocomplete="off" placeholder="${esc(String((o.hourly_cents || 0) / 100))}" value="${esc(f.hourly || "")}">
+      <span class="hint">Leave blank for the standard ${esc(ciMoney(o.hourly_cents || 0))} per hour. The case is billed at the rate the client signs.</span></label>` : ""}
     <label class="f"><span>Minimum hours per surveillance day</span>
       <select id="ci_hours" data-act-change="ciHours">${(o.min_hours_choices || []).map(h =>
         `<option value="${Number(h)}" ${Number(f.min_hours || o.min_hours) === h ? "selected" : ""}>${Number(h)} hours</option>`).join("")}</select></label>
@@ -32344,7 +32359,7 @@ function ciFormHtml(){
         buttons that open the firm's Cash App or Venmo. Nothing is charged automatically and nothing is marked paid.</span>
     </div>
     <label class="cap ci-confirm"><input type="checkbox" id="ci_confirm" data-act-change="ciCollectChk" ${f.confirm ? "checked" : ""}>
-      <span>I confirm the retainer, non-refundable amount and daily minimum for this client.</span></label>
+      <span>I confirm the retainer, non-refundable amount, hourly rate and daily minimum for this client.</span></label>
     ${f.err ? `<div class="err" role="alert">${esc(f.err)}</div>` : ""}
     <div class="ci-acts">
       <button class="btn accent" data-act="ciCreate" ${CI_BUSY ? "disabled" : ""}>Create Secure Client Link</button>
@@ -32409,6 +32424,7 @@ function ciSentHtml(){
     <h2 style="margin:0 0 4px">Secure link ready for ${esc(l.client_name)}</h2>
     <div class="ci-sum"><div><span>Retainer</span><b>${esc(l.retainer)}</b></div>
       <div><span>Non-refundable portion</span><b>${esc(l.non_refundable)}</b></div>
+      <div><span>Hourly rate</span><b>${esc(ciMoney(l.hourly_cents || 0))}/hr</b></div>
       <div><span>Daily minimum</span><b>${esc(String(l.min_hours))} hours</b></div></div>
     ${(l.payment_methods || []).length ? `<p class="hint ci-payon">Payment options included with this intake:
       <b>${esc(ciPayWords(l.payment_methods))}</b>. The client sees them after submitting.</p>` : ""}
@@ -32700,7 +32716,7 @@ function clientIntakesView(){
 /* ---- actions ------------------------------------------------------------- */
 function ciBody(draft){
   const f = CI_FORM;
-  return { contract_version: CI.options.contract_version, min_hours: f.min_hours || CI.options.min_hours,
+  return { contract_version: CI.options.contract_version, min_hours: f.min_hours || CI.options.min_hours, hourly_rate: f.hourly || "",
     client_name: f.client_name, client_phone: f.client_phone, client_email: f.client_email,
     retainer_choice: f.choice, custom_retainer: f.choice === "custom" ? f.custom : "",
     non_refundable: f.nr || "",
@@ -32744,6 +32760,7 @@ async function ciPreviewOpen(id){
       if(r.err){ CI_PREVIEW = { state: "failed", err: r.err }; paint(); return; }
       const d = await api("/client-intakes/preview", { method: "POST",
         body: { contract_version: CI.options.contract_version, min_hours: CI_FORM.min_hours || CI.options.min_hours,
+                hourly_rate: CI_FORM.hourly || "",
                 retainer_choice: CI_FORM.choice, custom_retainer: CI_FORM.choice === "custom" ? CI_FORM.custom : "",
                 non_refundable: CI_FORM.nr || "" } });
       if(CI_PREVIEW !== pending) return;
@@ -32857,33 +32874,33 @@ function ciFillablePdf(t){
   close();
   top(2);
   band(92,"5    INVESTIGATION OBJECTIVE");
-  field("objective","What do you want the investigation to establish or document? Be specific about the question you need answered.",32,117,548,57,true);
-  field("schedule","Known schedule, routines, locations or patterns (work hours, appointments, regular travel)",32,179,548,54,true);
-  field("other_info","Other people, vehicles or facts that may help identify the subject",32,238,548,50,true);
-  band(296,"6    WHERE SHOULD SURVEILLANCE BEGIN?",teal);
-  txt(32,330,"Use your own address only if this is where surveillance should begin. If unsure, check the help option below.",9,true,teal);
-  field("start_street","Surveillance starting address / unit",32,337,294);
-  field("start_city","City or town",332,337,130);field("start_state","State / ZIP",468,337,112);
-  tick("confirm_start","I confirm this starting address",34,380);tick("unknown_start","I need help confirming the address",215,380);tick("no_surveillance","No surveillance requested",435,380);
-  field("start_date","Requested start date",32,399,180);field("preferred_times","Best days and times, if known",218,399,362);
-  field("safety","Special access, parking or safety notes / partial location if the address is unknown",32,440,548,43,true);
-  tick("standard","Standard",34,490);tick("urgent","Time-sensitive / urgent",215,490);tick("flexible","No specific start date",435,490);
-  band(510,"7    CLIENT AUTHORIZATION");
-  pdfWrapLines(t.client_authorization,8.6,false,530).forEach((l,i)=>txt(35,544+i*10.5,l,8.6));
-  field("signature","Client signature",32,595,381,38);field("date","Date",419,595,161,38);
-  band(641,"OFFICE USE ONLY     /     RETAINER & PAYMENT RECORD",navy);
-  const opts=[1500,2000,3000], amount=ciCents(t.retainer);
-  [...opts,null].forEach((n,i)=>{
-    const x=[33,178,278,383][i];
-    const selected=amount!=null && (n?amount===n*100:!opts.includes(amount/100));
-    txt(x,677,selected?"[X]":"[  ]",10,true,selected?teal:navy);
-    txt(x+18,677,n?ciMoney(n*100)+(i?"":" Standard"):"Custom "+(selected?t.retainer:"$_________"),9,selected);
+  field("objective","What do you want the investigation to establish or document? Be specific about the question you need answered.",32,117,548,50,true);
+  field("schedule","Known schedule, routines, locations or patterns (work hours, appointments, regular travel)",32,171,548,48,true);
+  field("other_info","Other people, vehicles or facts that may help identify the subject",32,223,548,44,true);
+  band(273,"6    WHERE SHOULD SURVEILLANCE BEGIN?",teal);
+  txt(32,307,"Use your own address only if this is where surveillance should begin. If unsure, check the help option below.",9,true,teal);
+  field("start_street","Surveillance starting address / unit",32,314,294);
+  field("start_city","City or town",332,314,130);field("start_state","State / ZIP",468,314,112);
+  tick("confirm_start","I confirm this starting address",34,357);tick("unknown_start","I need help confirming the address",215,357);tick("no_surveillance","No surveillance requested",435,357);
+  field("start_date","Requested start date",32,376,180);field("preferred_times","Best days and times, if known",218,376,362);
+  field("safety","Special access, parking or safety notes / partial location if the address is unknown",32,417,548,43,true);
+  tick("standard","Standard",34,467);tick("urgent","Time-sensitive / urgent",215,467);tick("flexible","No specific start date",435,467);
+  /* THE AGREED TERMS, ABOVE THE SIGNATURE, AND ONLY THE AGREED ONES (owner,
+     2026-12-15). No list of other retainers: the client signs one figure. */
+  band(487,"7    RETAINER & PAYMENT TERMS",navy);
+  [["Retainer",t.retainer],["Non-refundable portion",t.non_refundable],["Investigative rate",t.hourly.replace("/hr"," / hour")],
+    ["Minimum per surveillance day",`${t.min_hours} hours`]].forEach(([k,v],i)=>{
+    const x=32+i*137;box(x,511,135,32);txt(x+6,522,k,8,false,blue);txt(x+6,537,v,11.5,true);
   });
-  box(32,684,548,21);
-  txt(37,698,"Agreed retainer   "+(t.retainer||"____________"),9,true);
-  txt(244,698,"Received   ____________",9);txt(421,698,"Outstanding   ____________",9);
-  txt(33,718,"[  ]  Cash App                 [  ]  Venmo                 [  ]  Check                 [  ]  Cash                 [  ]  ACH / BILL",9);
-  box(32,725,548,21,pale);txt(37,739,`${t.hourly.replace("/hr","/hour")}      ${t.min_hours}-HOUR MINIMUM PER SURVEILLANCE DAY       NON-REFUNDABLE PORTION: ${t.non_refundable}`,9,true);
+  let y=555;
+  pdfWrapLines(`By signing below, I agree to a retainer of ${t.retainer}, of which ${t.non_refundable} is non-refundable, and to an investigative rate of ${t.hourly.replace("/hr","")} per hour with a ${t.min_hours}-hour minimum per surveillance day.`,9,true,542)
+    .forEach(l=>{txt(35,y,l,9,true);y+=10.5;});
+  pdfWrapLines(t.conditions,8,false,542).forEach(l=>{txt(35,y,l,8);y+=9.5;});
+  band(594,"8    CLIENT AUTHORIZATION & SIGNATURE");
+  pdfWrapLines(t.client_authorization,8.4,false,542).forEach((l,i)=>txt(35,625+i*10,l,8.4));
+  field("signature","Client signature",32,664,381,38);field("date","Date",419,664,161,38);
+  band(708,"OFFICE USE ONLY     /     PAYMENT RECORD",navy);
+  txt(33,743,"Received   __________     Outstanding   __________     [  ]  Cash App    [  ]  Venmo    [  ]  Check    [  ]  Cash    [  ]  ACH / BILL",8.6);
   close();
   objs[1]=`<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [${fields.join(" ")}] /DR ${res} /DA (/Helv 10 Tf 0 g) >> >>`;
   objs[2]=`<< /Type /Pages /Count 2 /Kids [${pages.join(" ")}] >>`;
