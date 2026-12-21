@@ -25371,6 +25371,58 @@ section('Client intake links: Email Client goes through the one sender, or says 
   ok('with no address on the intake, it refuses by name', res.status === 409 && (await jsonOf(res)).code === 'no_email');
 }
 
+section('Client intake links: the office is emailed the first time a client opens the link, and the client never is');
+{
+  const { env, admin } = await cilSetup();
+  env.RESEND_API_KEY = 'k';
+  const set = v => env.DB.prepare("INSERT INTO app_config (key, value) VALUES ('billing_owner_record_email', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(v).run();
+  const realFetch = globalThis.fetch;
+  let sent = [], down = false;
+  globalThis.fetch = async (u, init) => { if (String(u).includes('resend.com')) { sent.push(JSON.parse(init.body));
+    if (down) throw new Error('provider down'); return new Response('{}', { status: 200 }); } return realFetch(u, init); };
+  try {
+    const open = l => call(env, '/client-intake/' + cilTok(l));
+    const flat = { billing_type: 'flat_fee', flat_service: 'background', flat_fee: '750', flat_scope: 'Records.',
+      non_refundable: '750', client_email: 'client@example.com' };
+    await set('office@example.com');
+    const a = await cilMake(env, admin, flat);
+    await call(env, '/client-intakes/' + a.j.link.id, { cookie: admin });
+    ok('the office reading its own record sends nothing', sent.length === 0);
+    await Promise.all([open(a.j.link), open(a.j.link)]);
+    await open(a.j.link);
+    ok('three opens, two at once, send one email', sent.length === 1, String(sent.length));
+    ok('to the office and never to the client', sent[0].to === 'office@example.com' && !JSON.stringify(sent).includes('client@example.com'));
+    ok('it names the client and the contract in the body', sent[0].text.includes('Jordan Client opened their intake link.')
+       && sent[0].text.includes('Flat fee — Background check'), sent[0].text);
+    ok('but no name in the subject, and no link or token anywhere', !/Jordan/.test(sent[0].subject)
+       && !JSON.stringify(sent[0]).includes(cilTok(a.j.link)));
+    const tr = await jsonOf(await call(env, '/client-intakes/' + a.j.link.id, { cookie: admin }));
+    ok('the trail says opened once and every view is counted', tr.events.filter(e => e.action === 'opened').length === 1 && tr.link.view_count === 3);
+
+    /* On the real runtime the email follows the reply rather than holding it. */
+    const w = await cilMake(env, admin, flat), later = [];
+    const wr = await worker.fetch(new Request('https://alwayspreciseinvestigations.net/portal-api/client-intake/' + cilTok(w.j.link)),
+      env, { waitUntil: p => later.push(p) });
+    await Promise.all(later);
+    ok('with a runtime context the email is handed over to finish after the reply', wr.status === 200 && later.length === 1 && sent.length === 2);
+
+    sent = []; await set('');
+    const b = await cilMake(env, admin, { retainer_choice: '2000' });
+    await open(b.j.link);
+    ok('with no business address and no alert recipient, nothing is sent', sent.length === 0);
+    await env.DB.prepare("INSERT INTO notify_recipient (label, email, enabled, alert_intakes, created_at, updated_at) VALUES ('Desk', 'desk@example.com', 1, 1, '2026-01-01', '2026-01-01')").run();
+    const c = await cilMake(env, admin, { retainer_choice: '2000' });
+    await open(c.j.link);
+    ok('with only an intake-alert recipient, they are told without the name', sent.length === 1
+       && sent[0].to === 'desk@example.com' && !JSON.stringify(sent).includes('Jordan'), JSON.stringify(sent));
+
+    down = true;
+    const d = await cilMake(env, admin, { retainer_choice: '2000' });
+    const res = await open(d.j.link);
+    ok('an email outage never stops the client opening the form', res.status === 200 && (await jsonOf(res)).ok === true);
+  } finally { globalThis.fetch = realFetch; }
+}
+
 section('Client intake links: the schema is guarded, swept and classified');
 {
   const env = freshEnv();

@@ -89,6 +89,12 @@ directory is never deployed.
   sit above the screen's bottom edge with page space below it; it also passes with a
   deliberately long unbroken value, so the layout does not depend on the wording.
 
+- **D13 — The office is emailed on the first open (owner, 2026-12-21).**
+  `cilOpenedNotice`: once per link, to the business notification email, never the
+  client. The client's name is in the body and never the subject; the link is in
+  neither. With no business address, intake-alert recipients are told without a name.
+  Best-effort, after the response. A link opened before this shipped sends nothing.
+
 ## Flat fee (owner, 2026-12-21)
 
 - **F1 — One link, two kinds of billing.** `billing_type: 'flat_fee'` on create, draft
