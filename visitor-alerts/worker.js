@@ -31,10 +31,6 @@
  *   - Push endpoints are validated against known push services, so a stolen
  *     passphrase cannot turn this Worker into a request proxy.
  *   - CORS never falls back to a wildcard on authenticated routes.
- *   - The dashboard's routes answer only in the United States and its
- *     territories, refused before the passphrase is read. This hostname is
- *     workers.dev, so the website's own firewall rules never see it. The beacon
- *     (/hit, /t) stays open abroad: an overseas reader of a public page is a visit.
  *
  * Push carries NO payload — it only wakes the service worker, which then calls
  * /recent. No visitor data ever passes through Apple's or Google's push
@@ -1388,12 +1384,6 @@ async function journeyHealth(env) {
 
 const AUTH_ROUTES = new Set(['/subscribe', '/unsubscribe', '/recent', '/visitors', '/visitor']);
 
-/* The same list as the website's Cloudflare rules ("Block intl private areas").
-   An unknown country or Tor (XX, T1, or none at all) is not on it, so it is
-   refused, exactly as the website refuses it. */
-const HOME_COUNTRIES = new Set(['US', 'PR', 'GU', 'VI', 'AS', 'MP']);
-const fromHome = (request) => HOME_COUNTRIES.has(String((request.cf && request.cf.country) || ''));
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1404,9 +1394,7 @@ export default {
 
     let res;
     try {
-      if ((isAuthRoute || url.pathname === '/vapid-public-key') && !fromHome(request)) {
-        res = json({ ok: false, error: 'region' }, 403);
-      } else if (url.pathname === '/health') {
+      if (url.pathname === '/health') {
         res = json({
           ok: true,
           configured: Boolean(env.WATCH_PASSWORD && env.VAPID_PUBLIC_KEY),

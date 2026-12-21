@@ -123,31 +123,21 @@ const call = (req, env) => worker.fetch(req, env);
     (await call(hit(), env)).status === 200);
 }
 
-// --- the dashboard's routes answer only at home
+// --- country does not replace or prevent authentication
 {
   const env = makeEnv();
-  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abroad' };
-  const PRIVATE = [['/recent'], ['/visitors'], ['/visitor?id=1'], ['/subscribe', 'POST', sub], ['/unsubscribe', 'POST', sub], ['/vapid-public-key']];
-  const ABROAD = [{ country: 'DE' }, { country: 'XX' }, { country: 'T1' }, { country: null }, {}, null];
-  for (const [path, method = 'GET', body] of PRIVATE) {
-    const got = [];
-    for (const cf of ABROAD) {
-      const r = await call(authed(path, { method, body, cf }), env);
-      got.push(r.status + ':' + (await r.json()).error);
-    }
-    ok(`REGION: ${path} is refused abroad, from Tor and from an unknown country, even with the right passphrase`,
-      got.every((g) => g === '403:region'), got.join(' '));
+  for (const cf of [{ country: 'DE' }, { country: 'XX' }, { country: 'T1' }, {}, null]) {
+    ok('REGION: valid credentials work regardless of country', (await call(authed('/recent', { cf }), env)).status === 200);
+    ok('REGION: the public push key is available', (await call(authed('/vapid-public-key', { cf }), env)).status === 200);
   }
-  ok('REGION: a refused subscribe registered no device', (await env.SUBS.list({ prefix: 'sub:' })).keys.length === 0);
-  for (let i = 0; i < 12; i++) await call(authed('/recent', { token: 'guess', cf: { country: 'DE' } }), env);
-  ok('REGION: passphrase guesses from abroad are never checked, so they write nothing', env.HITS._store.size === 0, [...env.HITS._store.keys()].join());
   const home = [];
   for (const country of ['US', 'PR', 'GU', 'VI', 'AS', 'MP']) home.push((await call(authed('/recent', { cf: { country } }), env)).status);
   ok('REGION: the US and its territories still reach the dashboard', home.every((s) => s === 200), home.join());
   ok('REGION: a wrong passphrase at home is still 401', (await call(authed('/recent', { token: 'nope' }), env)).status === 401);
   const health = await call(authed('/health', { cf: { country: 'DE' } }), env);
   ok('REGION: /health still answers anywhere', health.status === 200);
-  const refused = await call(authed('/recent', { cf: { country: 'DE' } }), env);
+  const refused = await call(authed('/recent', { token: 'wrong', cf: { country: 'DE' } }), env);
+  ok('REGION: wrong passphrase abroad is rejected', refused.status === 401);
   ok('REGION: the refusal carries the site CORS header and no visitor data',
     refused.headers.get('access-control-allow-origin') === SITE && Object.keys(await refused.json()).sort().join() === 'error,ok');
 

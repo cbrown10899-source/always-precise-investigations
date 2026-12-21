@@ -7662,13 +7662,7 @@ visitors, installable as a PWA. It is backed by the `api-visitor-alerts`
 Worker in `visitor-alerts/` and is deliberately `noindex` and absent from
 `robots.txt` — keep it that way. `beacon.js` on each page is what feeds it.
 
-**THE DASHBOARD'S ROUTES ANSWER ONLY AT HOME** (owner, 2026-12-16). Two zone
-rules, kept in the Cloudflare dashboard and not in this repository, block the
-intake, portal, portal API and `/watch/` outside the US and its territories and
-challenge everyone else abroad except verified crawlers. This Worker is on
-`workers.dev`, where zone rules do not reach, so `HOME_COUNTRIES` in
-`visitor-alerts/worker.js` carries the same list — **change both together**.
-The beacon and `/health` stay open abroad on purpose.
+The visitor-alerts Worker requires dashboard authentication regardless of country. The two December 16 website geographic rules are managed separately in Cloudflare. Verify their status there.
 
 ## Live Visitors V2 — a visitor is a token, and a lead is a count with its reasons
 

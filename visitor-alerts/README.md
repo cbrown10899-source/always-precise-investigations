@@ -174,12 +174,7 @@ In `worker.js`: `QUIET_MINUTES` (debounce), `HIGH_INTENT` (always-alert paths),
 - **Push endpoints** are validated against the known push services, so a stolen
   passcode cannot turn the Worker into a request proxy; devices are capped at 10.
 - **CORS** never falls back to a wildcard on an authenticated route.
-- **Region:** the dashboard's routes (and the push key) answer only in the US and
-  its territories, refused before the passcode is read. The Worker lives on
-  `workers.dev`, outside the website's Cloudflare firewall rules, so it carries
-  the same country list itself. Alerts still arrive on a phone abroad, with the
-  generic wording, but the dashboard does not open there. The beacon is not
-  restricted: an overseas visitor to a public page is still a visit.
+- Dashboard authentication applies regardless of country. Website firewall rules are managed separately in Cloudflare.
 - **Errors** return a generic message; details go to the Worker log only.
 
 If the passcode is ever exposed: `npx wrangler secret put WATCH_PASSWORD`, then
