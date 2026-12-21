@@ -87,6 +87,7 @@
   .terms .lbl{font-size:.9rem;}
   .terms .val{font-weight:700;text-align:right;font-size:1rem;max-width:14em;}
   .terms .note{grid-column:1 / -1;display:block;color:var(--muted);font-size:.8rem;line-height:1.45;font-weight:400;}
+  .terms .note{white-space:pre-line;}
   .terms .row.term .lbl, .terms .row.term .val{font-weight:700;}
   /* The narrowest phones stack the figure under its label if they must. */
   @media(max-width:340px){
@@ -180,6 +181,13 @@ const STEPS = [
   ["terms",     "Retainer & payment terms"],
   ["sign",      "Client authorization & signature"],
 ];
+
+/* A FLAT-FEE INTAKE (owner, 2026-12-21) is one price for a named service. It
+   shows no hourly rate, no minimum, no retainer and no surveillance questions:
+   none of them applies, and each would make the client wonder if it did. */
+const isFlat = () => !!(S.data && S.data.terms && S.data.terms.billing === "flat_fee");
+const FLAT_TITLES = { type: "Your service", schedule: "Timing", terms: "Flat fee & payment terms" };
+const stepTitle = i => (isFlat() && FLAT_TITLES[STEPS[i][0]]) || STEPS[i][1];
 
 /* One attempt key per submission, kept across a retry so a dropped response
    can never become a second intake. */
@@ -278,15 +286,21 @@ function stepHtml(){
   const key = STEPS[S.step][0];
   if(key === "client") return `
     <p class="lead">Complete the items marked with an asterisk. Review the terms before you sign.</p>
-    ${t.client_authorization ? `<details class="accepted"><summary><b>View your retainer and billing terms</b></summary>${termsBlock(t)}</details>` : ""}
+    ${t.client_authorization || isFlat() ? `<details class="accepted"><summary><b>View your ${isFlat() ? "flat fee and payment" : "retainer and billing"} terms</b></summary>${termsBlock(t)}</details>` : ""}
     ${field("full_name", "Full legal name", { opt: false, auto: "name" })}
     ${field("preferred_name", "Preferred name", { auto: "nickname" })}
     <div class="two">
       ${field("phone", "Phone", { type: "tel", auto: "tel", hint: "A phone or an email is needed so we can reach you." })}
       ${field("email", "Email", { type: "email", auto: "email" })}
     </div>
-    ${field("address", "Your mailing address", { auto: "street-address", hint:"For your contact record only. We ask where to begin in Scheduling." })}
+    ${field("address", "Your mailing address", { auto: "street-address", hint: isFlat() ? "For your contact record only." : "For your contact record only. We ask where to begin in Scheduling." })}
     ${bestTimeSection()}`;
+  if(key === "type" && isFlat()) return `
+    <p class="lead">Always Precise Investigations has prepared this intake for the service below.</p>
+    <div class="accepted" id="flat-service" style="overflow-wrap:anywhere"><b>${esc(t.service)}</b>
+      <div style="white-space:pre-line">${esc(t.scope)}</div></div>
+    ${field("description", "Description and relevant timeline", { area: true,
+      hint: "What has happened, and when. Approximate dates are fine." })}`;
   if(key === "type") return `
     <p class="lead">Choose the one that fits best.</p>
     <fieldset style="border:0"><legend class="sr" style="position:absolute;left:-9999px">Type of investigation</legend>
@@ -316,6 +330,11 @@ function stepHtml(){
     ${field("objective", "What would you like the investigation to establish?", { opt: false, area: true })}
     ${field("known_schedule", "Known schedules and routines", { area: true })}
     ${field("other_info", "Important people, vehicles, locations or other information", { area: true })}`;
+  if(key === "schedule" && isFlat()) return `
+    ${field("start_date", "Requested start date", { type: "date" })}
+    ${field("preferred_times", "Deadlines or timing notes", { area: true, hint: "Such as a court date, or when you need the results." })}
+    <h2 class="sub">Urgency${OPT}</h2>
+    ${radios("urgency", S.data.urgency)}`;
   if(key === "schedule") return `
     ${t.client_authorization ? locationFields() : field("start_location","Where should the investigation begin?",{auto:"off",hint:"Include street, unit, city and state."})}
     ${field("start_date", "Requested start date", { type: "date" })}
@@ -324,7 +343,7 @@ function stepHtml(){
     <h2 class="sub">Urgency${OPT}</h2>
     ${radios("urgency", S.data.urgency)}`;
   if(key === "terms") return `
-    <p class="lead">These are the retainer and payment terms prepared for you by Always Precise
+    <p class="lead">These are the ${isFlat() ? "flat fee" : "retainer"} and payment terms prepared for you by Always Precise
       Investigations. They are set by the office and cannot be changed on this form.</p>
     ${termsBlock(t)}
     <p class="cond">${esc(t.conditions)}</p>
@@ -359,8 +378,9 @@ function stepHtml(){
 function payHtml(p){
   if(!p || !p.methods || !p.methods.length) return "";
   return `<section class="payopts" id="payopts" aria-labelledby="payh"><h2 id="payh">PAYMENT OPTIONS</h2>
-    <div class="prow"><span>Agreed retainer</span><b>${esc(p.retainer)}</b></div>
-    <div class="prow"><span>Non-refundable portion</span><b>${esc(p.non_refundable)}</b></div>
+    ${p.flat_fee ? `<div class="prow"><span>Agreed flat fee</span><b>${esc(p.flat_fee)}</b></div>`
+      : `<div class="prow"><span>Agreed retainer</span><b>${esc(p.retainer)}</b></div>`}
+    ${p.non_refundable ? `<div class="prow"><span>Non-refundable portion</span><b>${esc(p.non_refundable)}</b></div>` : ""}
     <div class="pbtns">${p.methods.map(m => `<a class="pbtn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer"
       >Pay with ${esc(m.label)}<span class="handle">${esc(m.handle)}</span></a>`).join("")}</div>
     <p class="pnote">${esc(p.note)}</p></section>`;
@@ -386,7 +406,7 @@ function paint(focus){
   $("stepno").textContent = `Step ${S.step + 1} of ${STEPS.length}`;
   const last = S.step === STEPS.length - 1;
   app.innerHTML = `<div class="card" data-step="${STEPS[S.step][0]}">
-    <h1 tabindex="-1" id="h">${S.step + 1}. ${esc(STEPS[S.step][1])}</h1>
+    <h1 tabindex="-1" id="h">${S.step + 1}. ${esc(stepTitle(S.step))}</h1>
     ${stepHtml()}
     <div class="err" id="err" role="alert"></div>
     <div class="nav">
@@ -408,14 +428,14 @@ function stepProblem(){
     if(!v("phone").trim() && !v("email").trim()) return "Please give a phone number or an email address so we can reach you.";
     if(v("email").trim() && !/^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(v("email").trim())) return "That email address does not look complete.";
   }
-  if(key === "type" && !v("investigation_type")) return "Please choose the type of investigation.";
+  if(key === "type" && !isFlat() && !v("investigation_type")) return "Please choose the type of investigation.";
   if(key === "objective" && !v("objective").trim()) return "Please describe what you would like the investigation to establish.";
   if(key === "schedule" && S.data.terms.client_authorization){
     if(!contractLocation()) return "Choose a starting location and enter the street, city and state, or select the help option.";
     if(v("start_mode")==="address" && !S.val.start_confirm) return "Please confirm the surveillance starting address.";
     if(v("start_mode")==="address" && (v("start_street").length>150 || v("start_city").length>80 || v("start_state").length>32)) return "Shorten the address and put additional directions in the notes.";
   }
-  if(key === "terms" && !S.val.terms_acknowledged) return "Please confirm that you have reviewed the retainer and payment terms.";
+  if(key === "terms" && !S.val.terms_acknowledged) return `Please confirm that you have reviewed the ${isFlat() ? "flat fee" : "retainer"} and payment terms.`;
   if(key === "sign"){
     if(!S.val.agree) return "Please check the box to agree to the authorization.";
     if(!v("signed_name").trim()) return "Please type your full name.";

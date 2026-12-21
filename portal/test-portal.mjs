@@ -34633,6 +34633,107 @@ try {
   }
 } catch (e) { ok('the section ran to its end without throwing', false, e && e.message); }
 
+section('Flat-fee client intake: prepared, signed on a phone and filed, with no surveillance minimum on any screen');
+try {
+  const page = await newPage();
+  await signIn(page, 'trever', 'AdminPassword1x');
+  await page.evaluate(() => { TAB = 'cintakes'; ciNewForm(null); paint(); return loadCI(); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#ci_name').fill('Flora Flatfee');
+  await page.locator('#ci_phone').fill('(434) 555-0142');
+  await page.locator('input[name="ci_billing"][value="flat_fee"]').check();
+  ok('choosing Flat fee takes the retainer, hourly minimum and required non-refundable box off the form',
+     await page.locator('#ci_retainers, #ci_hours, #ci_nr').count() === 0
+     && !/surveillance|retainer portion|minimum/i.test(await page.locator('#ci_live').innerText()));
+  ok('and keeps what was already typed', await page.locator('#ci_name').inputValue() === 'Flora Flatfee');
+  await page.locator('#ci_fsvc').selectOption('background');
+  await page.locator('#ci_fee').fill('750');
+  await page.locator('#ci_confirm').check();
+  await page.locator('[data-act="ciCreate"]').click();
+  ok('a link is not made until the fee says what it covers', /Describe what the flat fee covers/.test(await page.locator('#ci-form .err').innerText()));
+  await page.locator('#ci_scope').fill('Criminal and civil records.\nAddress history.');
+  const live = await page.locator('#ci_live').innerText();
+  ok('the summary shows the service and the total', /Background check/.test(live) && live.includes('$750') && !/hour|retainer/i.test(live), live);
+  await page.locator('[data-act="ciPreview"]').first().click();
+  await page.waitForSelector('#ci-prev .ci-terms');
+  const prev = await page.locator('#ci-prev').innerText();
+  ok('the client preview has no retainer, hourly rate, minimum or surveillance in it', prev.includes('$750')
+     && !/retainer|hour|minimum|surveillance/i.test(prev), prev);
+  for (const w of [390, 320]) {
+    await page.setViewportSize({ width: w, height: 700 }); await page.waitForTimeout(150);
+    const small = await page.evaluate(() => [...document.querySelectorAll('#ci-form .btn:not(.sm), #ci-form .ci-opt')]
+      .filter(b => b.getBoundingClientRect().height < 44).map(b => b.innerText));
+    ok(`${w}: the flat-fee form fits and every control is at least 44px`, (await ciOver(page)) <= 1 && !small.length, JSON.stringify(small));
+  }
+  if (process.env.SHOT) { await page.setViewportSize({ width: 1200, height: 900 }); await page.locator('#ci-form').screenshot({ path: process.env.SHOT + '/form.png' }); }
+  await page.locator('#ci_pay').check();
+  await page.locator('#ci_confirm').check();
+  await page.locator('[data-act="ciCreate"]').click();
+  await page.waitForSelector('#ci-sent');
+  const sent = await page.locator('#ci-sent').innerText();
+  ok('the ready link restates the flat fee', /Flat fee/i.test(sent) && sent.includes('$750') && !/Daily minimum|Retainer/i.test(sent), sent);
+  const link = await page.evaluate(() => ({ id: CI_SENT.id, url: CI_SENT.url }));
+
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const cp = await ctx.newPage(); const errs = []; cp.on('pageerror', e => errs.push(e.message));
+  await cp.goto(link.url.replace(/^https?:\/\/[^/]+/, SITE));
+  await cp.waitForSelector('[data-step="client"]');
+  let seen = '';
+  const step = async () => { seen += '\n' + await cp.evaluate(() => document.getElementById('app').textContent);
+    if (await ciOver(cp) > 0) errs.push('sideways scroll'); };
+  const next = async () => { await step(); await cp.locator('#next').click(); await cp.waitForTimeout(120); };
+  await next();
+  ok('the client is shown the service rather than asked to pick one', /Background check/.test(await cp.locator('#flat-service').innerText())
+     && await cp.locator('input[name="r_investigation_type"]').count() === 0);
+  await next(); await next(); await next();
+  await cp.locator('#f_objective').fill('Confirm the person is who they say they are.');
+  await next(); await next();
+  ok('step 7 is the flat fee', /7\. Flat fee & payment terms/.test(await cp.locator('#h').innerText()));
+  if (process.env.SHOT) await cp.screenshot({ path: process.env.SHOT + '/client-terms.png', fullPage: true });
+  await cp.locator('#ack').check(); await next();
+  await cp.locator('#f_signed_name').fill('Flora Flatfee');
+  await cp.locator('#agree').check();
+  await cp.locator('#sig').scrollIntoViewIfNeeded();
+  const box = await cp.locator('#sig').boundingBox();
+  await cp.mouse.move(box.x + 20, box.y + 90); await cp.mouse.down();
+  for (let i = 1; i <= 8; i++) await cp.mouse.move(box.x + 20 + i * 20, box.y + 90 - (i % 3) * 20);
+  await cp.mouse.up();
+  await step();
+  await cp.locator('#next').click();
+  await cp.waitForSelector('.msg h1', { timeout: 8000 });
+  await step();
+  ok('the client signs and is shown the flat fee with the payment buttons', /submitted/.test(await cp.locator('.msg h1').innerText())
+     && /Agreed flat fee\s*\$750/.test(await cp.locator('#payopts').innerText()) && !errs.length, errs.join(' | '));
+  ok('no screen the client saw said retainer, hourly, minimum or surveillance', !/retainer|hour|minimum|surveillance/i.test(seen),
+     (seen.match(/.{40}(retainer|hour|minimum|surveillance).{40}/i) || [''])[0]);
+  await ctx.close();
+
+  await page.evaluate(() => { CI_SENT = null; return loadCI(); });
+  await page.evaluate(id => ciOpen(id), link.id);
+  await page.waitForSelector('#cidoc');
+  const doc = await page.locator('#cidoc').innerText();
+  ok('the signed document carries the service, scope and fee, and none of the surveillance terms', doc.includes('Background check')
+     && doc.includes('Address history') && doc.includes('$750') && !/retainer|hour|minimum|surveillance/i.test(doc),
+     (doc.match(/.{40}(retainer|hour|minimum|surveillance).{40}/i) || [''])[0]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#ci-detail [data-act="ciPdf"]').click()]);
+  if (process.env.SHOT) await dl.saveAs(process.env.SHOT + '/signed.pdf');
+  ok('and its PDF downloads', fs.readFileSync(await dl.path(), 'latin1').startsWith('%PDF'));
+  const caseNo = await page.evaluate(() => CI_OPEN.data.link.case_no);
+  await page.locator('#ci-detail [data-act="leadRecordPay"]').click();
+  await page.waitForFunction(no => WS_CASE === no && WS && RET_FORM === true, caseNo, { timeout: 8000 });
+  const pay = await page.evaluate(() => { const r = WS.authorization.retainer; return { m: r.model, a: r.amount, got: r.received_total }; });
+  ok('Record payment opens on a $750 flat fee, nothing marked paid', pay.m === 'fixed' && pay.a === 750 && pay.got === 0, JSON.stringify(pay));
+  const bad = [];
+  for (const tab of ['overview', 'details', 'authorization', 'billing']) {
+    await page.evaluate(t => { WS_TAB = t; paint(); }, tab);
+    await page.waitForTimeout(300);
+    const t = await page.locator('main').first().innerText();
+    if (/retainer|surveillance minimum|hours remaining/i.test(t)) bad.push(tab + ': ' + t.match(/.{0,50}(retainer|surveillance minimum|hours remaining).{0,50}/i)[0]);
+  }
+  ok('no case screen calls the flat fee a retainer', !bad.length, bad.join(' | '));
+  await page.close();
+} catch (e) { ok('the section ran to its end without throwing', false, e && e.message); }
+
 /* PUBLIC-FORM SPAM SCREENING (owner brief 2026-11-15), end to end: the real
    homepage and the real Worker, then the office's Spam folder in the portal. */
 section('Spam screening: the homepage form against the real Worker, and the Spam folder');

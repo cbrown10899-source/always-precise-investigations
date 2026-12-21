@@ -2276,7 +2276,7 @@ function openingInvoiceLine(agreement, retainerAmount, flatFee) {
      exactly the figure this line always billed — the words moved, the amount
      did not. */
   if (flatFee) {
-    return { description: FLAT_FEE_INVOICE_LINE,
+    return { description: flatFee === true ? FLAT_FEE_INVOICE_LINE : flatFee,
              amount: agreement ? agreement.amount : retainerAmount, note: null };
   }
   if (agreement && agreement.label_kind !== 'retainer') {
@@ -2963,19 +2963,46 @@ function legalPricingFor(sub) {
    The SQL only EXTRACTS the marker; the model is still decided here, by the
    catalogue, so the two cannot answer differently for one case. */
 const FLAT_FEE_INVOICE_LINE = 'Legal Services Flat Fee';
+/* A PRIVATE CLIENT'S FLAT FEE (owner, 2026-12-21): a background check or a
+   person locate sold at one price through Contract Send. The signed intake
+   carries `billing_model: 'flat_fee'` on the submission's own row, and the two
+   readers below answer for it exactly as they do for a legal flat fee — so
+   every feed, invoice and statement that already says "Flat fee" for one says
+   it for the other. The marker, never the amount. */
+const PRIVATE_FLAT_SVC = 'private_flat_fee';
+function privateFlatFor(sub) {
+  if (!sub || (sub.kind && sub.kind !== 'consumer')) return null;
+  let p = null;
+  try { p = JSON.parse(sub.payload || '{}'); } catch { return null; }
+  if (!p || p.assignment !== 'private' || p.billing_model !== 'flat_fee') return null;
+  const t = p.flat_fee_terms || {};
+  return { model: 'fixed', service_label: String(p.service || '') || null,
+           fee: Number.isFinite(t.flat_fee_cents) ? t.flat_fee_cents / 100 : 0 };
+}
+/* What a flat-fee case's invoice line is called, or '' when it is not one. */
+const flatFeeLine = sub => {
+  const p = privateFlatFor(sub);
+  return p ? `${p.service_label || 'Investigative service'} — Flat Fee`
+    : isFlatFeeSub(sub) ? FLAT_FEE_INVOICE_LINE : '';
+};
 const isFlatFeeSvc = id => {
+  if (id === PRIVATE_FLAT_SVC) return true;
   const svc = id == null ? null : legalServiceById(id);
   return !!(svc && svc.model === 'fixed');
 };
 const isFlatFeeSub = sub => {
-  const p = legalPricingFor(sub);
+  const p = legalPricingFor(sub) || privateFlatFor(sub);
   return !!(p && p.model === 'fixed');
 };
 /* The marker as SQL over a submissions row already in the statement — NULL
    for a case that is not legal, which is `isLegalSub`'s own test. */
 const legalSvcExpr = alias => `CASE WHEN json_valid(${alias}.payload)
       AND json_extract(${alias}.payload, '$.assignment') = 'legal'
-     THEN json_extract(${alias}.payload, '$.legal_service') END`;
+     THEN json_extract(${alias}.payload, '$.legal_service')
+     WHEN json_valid(${alias}.payload)
+      AND json_extract(${alias}.payload, '$.assignment') = 'private'
+      AND json_extract(${alias}.payload, '$.billing_model') = 'flat_fee'
+     THEN '${PRIVATE_FLAT_SVC}' END`;
 /* ...and over a case number, for the feeds whose rows are payments. */
 const legalServiceSql = caseCol =>
   `(SELECT ${legalSvcExpr('lsx')} FROM submissions lsx WHERE lsx.case_no = ${caseCol})`;
@@ -6398,6 +6425,8 @@ async function listSubmissions(request, env, user) {
     if (Number(row.legal)) {
       const svc = legalServiceById(legal_svc);
       row.legal_model = svc ? svc.model : 'retainer';
+    } else if (legal_svc === PRIVATE_FLAT_SVC) {
+      row.legal_model = 'fixed';   // the page's one flat-fee question, `flatRow`
     }
     return row;
   });
@@ -10044,7 +10073,8 @@ async function authorizationFor(env, caseNo, forAdmin) {
        explicit per-case rate still outranks it, exactly as it outranks the
        standard. A FIXED legal case never has one — the agreement is a private
        document and the send refuses it on any other context. */
-    const fixedCase = !!(legalPricing && legalPricing.model === 'fixed');
+    const privateFlat = privateFlatFor(sub);
+    const fixedCase = !!privateFlat || !!(legalPricing && legalPricing.model === 'fixed');
     const agreement = kind === 'consumer' && !fixedCase ? await caseAgreement(env, caseNo, missAuth) : null;
     const rate = st.client_hourly != null ? Number(st.client_hourly)
       : agreement && agreement.hourly_rate > 0 ? agreement.hourly_rate
@@ -10083,10 +10113,11 @@ async function authorizationFor(env, caseNo, forAdmin) {
          figure is the document's. */
       const amount = agreement ? agreement.amount
         : ret && ret.retainer_amount != null ? Number(ret.retainer_amount)
+        : privateFlat ? privateFlat.fee
         : fixed ? await legalFlatDefault(env, legalPricing.service) : PERSONAL.retainer;
       /* The panel's own fee line reads the CASE's figure, so the money block
          and the Legal panel cannot show two numbers for one case (D11). */
-      if (fixed) legalPricing.fee = amount;
+      if (fixed && legalPricing) legalPricing.fee = amount;
       const applied = Math.round(hoursUsed * rate * 100) / 100;
       const paid = await retainerPaid(env, caseNo);
       /* The legacy single receipt, still shown when it is the only record —
@@ -10120,7 +10151,7 @@ async function authorizationFor(env, caseNo, forAdmin) {
            zero — null is "does not apply", zero would be a numeric claim. The
            page keys every money word off `model`. */
         model: fixed ? 'fixed' : agreement ? 'agreement' : 'retainer',
-        service_label: fixed ? legalPricing.service_label : undefined,
+        service_label: fixed ? (privateFlat || legalPricing).service_label : undefined,
         /* THE WORD FOR THIS FIGURE, from the Worker, so every screen says the
            same one: "Agreed amount", or "Retainer" only where the owner chose
            that label on the agreement itself. Absent on the other two models,
@@ -12917,7 +12948,8 @@ async function retainerBlock(env, inv, sub) {
      figures are null — the page prints a one-line flat-fee statement off
      `model` instead of the deposit table. */
   const legalPricing = legalPricingFor(sub);
-  const fixed = !!(legalPricing && legalPricing.model === 'fixed');
+  const privateFlat = privateFlatFor(sub);
+  const fixed = !!privateFlat || !!(legalPricing && legalPricing.model === 'fixed');
   /* A FULL CUSTOM CASE'S DOCUMENT DRAWS DOWN ITS AGREED AMOUNT, under its own
      word (owner, 2026-09-24) — the same resolution `authorizationFor` makes, so
      the invoice and the case screen cannot name two figures for one case. */
@@ -12926,6 +12958,7 @@ async function retainerBlock(env, inv, sub) {
     'SELECT retainer_amount, received FROM case_retainer WHERE case_no = ?').bind(inv.case_no).first();
   const amount = agreement ? agreement.amount
     : ret && ret.retainer_amount != null ? Number(ret.retainer_amount)
+    : privateFlat ? privateFlat.fee
     : fixed ? await legalFlatDefault(env, legalPricing.service) : PERSONAL.retainer;
   /* A DRAFT INVOICE IS NOT EARNED MONEY (owner decision, 2026-08-21): "UNSENT
      or DRAFT invoices MUST NOT reduce the client-facing retainer balance. Only
@@ -12973,7 +13006,7 @@ async function retainerBlock(env, inv, sub) {
   return {
     amount,
     model: fixed ? 'fixed' : agreement ? 'agreement' : 'retainer',
-    service_label: fixed ? legalPricing.service_label : undefined,
+    service_label: fixed ? (privateFlat || legalPricing).service_label : undefined,
     term: agreement ? agreement.term : undefined,
     received: !!(ret && ret.received),
     applied: fixed ? null : applied,
@@ -13143,7 +13176,7 @@ async function createInvoice(request, env, user, caseNo) {
          writer of that choice; the Assistant's preview reads it too. */
       const opening = openingInvoiceLine(await caseAgreement(env, caseNo),
         ret && ret.retainer_amount != null ? Number(ret.retainer_amount) : PERSONAL.retainer,
-        isFlatFeeSub(sub));
+        flatFeeLine(sub));
       await env.DB.prepare(
         `INSERT INTO invoice_lines (invoice_id, sort, description, qty, rate, amount)
          VALUES (?, 0, ?, 1, NULL, ?)`)
@@ -16439,6 +16472,7 @@ const INTAKE_EXEMPT = {
   client_intake_link: 'the signed retainer terms are non-deletable evidence, and they must not block deletion',
   client_intake_event: 'child of client_intake_link',
   client_intake_payopt: 'child of client_intake_link',
+  client_intake_flat: 'child of client_intake_link',
 };
 
 /* The blocker probe, extracted so the DELETE and the EXPLANATION cannot
@@ -16626,6 +16660,7 @@ const DEMO_SWEEP = [
   /* A prepared client intake whose submission was a TEST- case goes with it,
      its event trail first (addressed through the parent, the children rule). */
   ['client_intake_event',   'DELETE FROM client_intake_event WHERE link_id IN (SELECT id FROM client_intake_link WHERE case_no LIKE ?)'],
+  ['client_intake_flat',    'DELETE FROM client_intake_flat WHERE link_id IN (SELECT id FROM client_intake_link WHERE case_no LIKE ?)'],
   ['client_intake_payopt',  'DELETE FROM client_intake_payopt WHERE link_id IN (SELECT id FROM client_intake_link WHERE case_no LIKE ?)'],
   ['client_intake_link',    'DELETE FROM client_intake_link WHERE case_no LIKE ?'],
 
@@ -18352,6 +18387,66 @@ function centsMoney(c, cents = false) {
     + (frac || cents ? '.' + String(frac).padStart(2, '0') : '');
 }
 
+/* ---------------------------------------------------- FLAT FEE (2026-12-21)
+
+   Owner: "i need a flat fee choice on here for things such as background
+   check", and "a surveillance minimum on this one could confuse the client".
+
+   A flat-fee intake is the same link, signature and case, with ONE price for a
+   named service. It carries no hourly rate, no daily minimum and never the
+   word retainer, on any surface the client reads. `retainer_choice = 'flat'`
+   marks the row and `retainer_cents` holds the fee; the service and what the
+   fee covers live in `client_intake_flat`, written in the same transaction.
+   A non-refundable portion is stated only if the office types one, so on these
+   rows NULL means "not stated", not "missing" — `cilTermsReady` knows that. */
+const FLAT_CHOICE = 'flat';
+const FLAT_TERMS_VERSION = 'private-client-flat-fee-2026-12-21';
+const FLAT_SCOPE_MAX = 1000;
+/* [id, label, the intake's own investigation type]. Not one is surveillance. */
+const CLIENT_INTAKE_FLAT_SERVICES = [
+  ['background', 'Background check', 'background'], ['locate', 'Person locate', 'locate'],
+  ['process', 'Process serving', 'other'], ['civil', 'Civil / legal support', 'civil'],
+  ['other', 'Other', 'other'],
+];
+const cilIsFlat = row => !!row && row.retainer_choice === FLAT_CHOICE;
+const cilTermsReady = row => cilIsFlat(row) || row.nonref_cents != null;
+
+function clientIntakeFlat(b) {
+  const draft = b.draft === true;
+  const svc = CLIENT_INTAKE_FLAT_SERVICES.find(([id]) => id === String(b.flat_service || ''));
+  if (!svc) return { error: 'Choose the flat-fee service.', code: 'flat_service_required' };
+  const other = cilText(b.flat_service_other, 80).replace(/\s+/g, ' ');
+  if (svc[0] === 'other' && !other && !draft) {
+    return { error: 'Name the flat-fee service.', code: 'flat_service_required' };
+  }
+  const c = parseMoneyCents(b.flat_fee);
+  if (c === null || c <= 0) {
+    return { error: 'Enter the flat fee as a dollar amount, like 750 or 750.50.', code: 'bad_flat_fee' };
+  }
+  if (c > CLIENT_INTAKE_MAX_CENTS) {
+    return { error: `A flat fee above ${centsMoney(CLIENT_INTAKE_MAX_CENTS)} is not accepted here.`,
+             code: 'flat_fee_too_large' };
+  }
+  const scope = String(b.flat_scope == null ? '' : b.flat_scope).trim();
+  if (!scope && !draft) return { error: 'Describe what the flat fee covers.', code: 'flat_scope_required' };
+  if (scope.length > FLAT_SCOPE_MAX) {
+    return { error: `Keep what the fee covers under ${FLAT_SCOPE_MAX} characters.`, code: 'flat_scope_too_long' };
+  }
+  return { choice: FLAT_CHOICE, retainer_cents: c, flat_service: svc[0],
+           flat_service_label: svc[0] === 'other' ? (other || svc[1]) : svc[1],
+           flat_scope: cilText(scope, FLAT_SCOPE_MAX) };
+}
+
+/* The office's amounts for either kind of billing, resolved once. */
+function clientIntakeAmounts(b, { optional = false } = {}) {
+  const flat = b.billing_type === 'flat_fee';
+  const r = flat ? clientIntakeFlat(b) : clientIntakeRetainer(b);
+  if (r.error) return r;
+  const n = clientIntakeNonRefundable(b, r.retainer_cents,
+    { optional: flat || optional, whole: flat ? 'flat fee' : 'retainer' });
+  return n.error ? n : { ...r, ...n };
+}
+
 /* The office's retainer choice, resolved. */
 function clientIntakeRetainer(body) {
   const choice = String(body.retainer_choice == null ? '' : body.retainer_choice).trim();
@@ -18381,7 +18476,7 @@ function clientIntakeRetainer(body) {
    draft may leave it blank); zero is a deliberate figure and is honoured; it
    may not exceed the retainer it is part of, and that is refused BY NAME
    rather than clamped. Never computed from the retainer. */
-function clientIntakeNonRefundable(body, retainerCents, { optional = false } = {}) {
+function clientIntakeNonRefundable(body, retainerCents, { optional = false, whole = 'retainer' } = {}) {
   const raw = String(body.non_refundable == null ? '' : body.non_refundable).trim();
   if (!raw) {
     return optional ? { nonref_cents: null }
@@ -18395,7 +18490,7 @@ function clientIntakeNonRefundable(body, retainerCents, { optional = false } = {
   }
   if (c > retainerCents) {
     return { error: `The non-refundable amount of ${centsMoney(c)} is more than the `
-      + `${centsMoney(retainerCents)} retainer. It can be at most the retainer.`,
+      + `${centsMoney(retainerCents)} ${whole}. It can be at most the ${whole}.`,
       code: 'non_refundable_over_retainer' };
   }
   return { nonref_cents: c };
@@ -18406,7 +18501,47 @@ function clientIntakeNonRefundable(body, retainerCents, { optional = false } = {
    financial policy is stated here. What the services agreement says about an
    unused balance, additional charges and refunds is left to it, and to the
    law, in so many words. */
+function flatFeeTerms(r) {
+  const anyCents = Boolean((r.retainer_cents % 100) || ((r.nonref_cents || 0) % 100));
+  const fee = centsMoney(r.retainer_cents, anyCents);
+  const nr = r.nonref_cents == null ? null : centsMoney(r.nonref_cents, anyCents);
+  const svc = r.flat_service_label || 'Investigative service';
+  const stated = `a flat fee of ${fee} for this service (${svc})`
+    + (nr ? `, of which ${nr} is non-refundable` : '');
+  return {
+    version: r.terms_version, billing: 'flat_fee',
+    service: svc, scope: r.flat_scope || '', flat_fee: fee, ...(nr ? { non_refundable: nr } : {}),
+    lines: [
+      { label: 'Service', value: svc },
+      { label: 'What the fee covers', value: '', note: r.flat_scope || '' },
+      { label: 'Flat fee', value: fee, term: true,
+        note: 'The full agreed price for the service described above.' },
+      ...(nr ? [{ label: 'Non-refundable portion', value: nr, term: true,
+        note: 'This portion of the flat fee is non-refundable upon engagement and reservation '
+            + 'of investigative services.' }] : []),
+      { label: 'If additional work is needed', value: 'Quoted first',
+        note: 'Work beyond the service described above is quoted separately and never started '
+            + 'without your approval.' },
+    ],
+    conditions: 'Additional charges, refunds and other payment conditions are governed by the '
+      + 'Always Precise Investigations services agreement and applicable law.',
+    acknowledgment: `I have reviewed and accept ${stated}.`,
+    authorization: [
+      'The information I have provided is accurate to the best of my knowledge.',
+      'I am authorized to request these investigative services.',
+      `I acknowledge the financial terms displayed above: ${stated}.`,
+      'I affirm a lawful purpose, and I understand that all services must be performed in '
+        + 'compliance with applicable law.',
+      'Submitting this form does not by itself mean that services have begun or that Always '
+        + 'Precise Investigations has accepted the matter.',
+      'The conditions of the Always Precise Investigations services agreement remain in effect, '
+        + 'subject to applicable law.',
+    ],
+  };
+}
+
 function clientIntakeTerms(r) {
+  if ((r.retainer_choice || r.choice) === FLAT_CHOICE) return flatFeeTerms(r);
   const anyCents = Boolean((r.retainer_cents % 100) || (r.nonref_cents % 100));
   const m = c => centsMoney(c, anyCents);
   const hr = centsMoney(r.hourly_cents);
@@ -18488,9 +18623,9 @@ function cilUrl(env, token) {
 }
 
 /* The ONE writer of the text the client receives, by text message or email. */
-function cilMessage(url) {
+function cilMessage(url, flat) {
   return 'Hello, this is Always Precise Investigations. Please complete your confidential client '
-    + 'intake form using the secure link below. Your agreed retainer and payment terms are '
+    + `intake form using the secure link below. Your agreed ${flat ? 'flat fee' : 'retainer'} and payment terms are `
     + 'included for review before signing.\n\n' + url + '\n\nThank you,\nAlways Precise Investigations';
 }
 
@@ -18505,6 +18640,9 @@ function cilView(env, row, now = nowIso()) {
     client_name: row.client_name, client_phone: row.client_phone || '',
     client_email: row.client_email || '',
     retainer_choice: row.retainer_choice,
+    billing: cilIsFlat(row) ? 'flat_fee' : 'retainer', terms_ready: cilTermsReady(row),
+    ...(cilIsFlat(row) ? { flat_service: row.flat_service || '',
+      flat_service_label: row.flat_service_label || '', flat_scope: row.flat_scope || '' } : {}),
     retainer_cents: row.retainer_cents, nonref_cents: nr,
     retainer: centsMoney(row.retainer_cents, anyCents),
     non_refundable: nr == null ? null : centsMoney(nr, anyCents),
@@ -18520,7 +18658,7 @@ function cilView(env, row, now = nowIso()) {
     signed_name: row.signed_name || null, signed_at: row.signed_at || null,
     reviewed_at: row.reviewed_at || null, revoked_at: row.revoked_at || null,
     payment_methods: row.pay_methods ? String(row.pay_methods).split(',').filter(x => PAY_IDS.includes(x)) : [],
-    url, message: url ? cilMessage(url) : null,
+    url, message: url ? cilMessage(url, cilIsFlat(row)) : null,
   };
 }
 
@@ -18545,7 +18683,7 @@ const cilEmailOk = e => e.length <= 200 && /^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(e)
 
 async function cilRow(env, id) {
   if (!CIL_ID_RE.test(id)) return null;
-  const pay = await cilPayCol(env);
+  const pay = await cilExtraCols(env);
   return env.DB.prepare(
     `SELECT l.*, (SELECT 1 FROM submissions s WHERE s.case_no = l.case_no) AS sub_exists, ${pay}
        FROM client_intake_link l WHERE l.id = ?`).bind(id).first();
@@ -18603,6 +18741,18 @@ async function cilPayResolve(env, ids) {
 
 const cilPublicMethod = m => ({ id: m.id, label: m.label, handle: m.handle, url: m.url });
 
+/* The flat-fee columns, on the `cilPayCol` pattern: absent until portal-setup
+   has run, when no flat-fee row can exist either. */
+async function cilFlatReady(env) {
+  return !(await missingTables(env)).includes('client_intake_flat');
+}
+async function cilExtraCols(env) {
+  const flat = await cilFlatReady(env);
+  return (await cilPayCol(env)) + ['service', 'service_label', 'scope'].map(c => flat
+    ? `, (SELECT f.${c} FROM client_intake_flat f WHERE f.link_id = l.id) AS flat_${c}`
+    : `, NULL AS flat_${c}`).join('');
+}
+
 async function cilPayReady(env) {
   return !(await missingTables(env)).includes('client_intake_payopt');
 }
@@ -18616,14 +18766,15 @@ async function cilPayCol(env) {
    agreed figures from the link itself and the methods as configured now. Null
    when none were included, or when none are still usable. */
 async function cilPayBlock(env, row) {
-  if (!row || !row.pay_methods || row.nonref_cents == null) return null;
+  if (!row || !row.pay_methods || !cilTermsReady(row)) return null;
   const ids = String(row.pay_methods).split(',').filter(id => PAY_IDS.includes(id));
   const methods = (await paymentOptionsFor(env, ids, [], SEND_CONTEXT.PRIVATE)).map(cilPublicMethod);
   if (!methods.length) return null;
   const anyCents = Boolean((row.retainer_cents % 100) || (row.nonref_cents % 100));
   return {
-    retainer: centsMoney(row.retainer_cents, anyCents),
-    non_refundable: centsMoney(row.nonref_cents, anyCents),
+    ...(cilIsFlat(row) ? { flat_fee: centsMoney(row.retainer_cents, anyCents), service: row.flat_service_label || '' }
+      : { retainer: centsMoney(row.retainer_cents, anyCents) }),
+    ...(row.nonref_cents == null ? {} : { non_refundable: centsMoney(row.nonref_cents, anyCents) }),
     methods,
     note: 'These buttons open the payment app. Nothing is charged automatically, and your payment '
       + 'is recorded only once Always Precise Investigations confirms it was received.',
@@ -18633,9 +18784,10 @@ async function cilPayBlock(env, row) {
 /* THE PAYMENT MESSAGE HAS ONE WRITER: the owner's wording (2026-11-05), the
    retainer line only when one is stated, and each method's own handle and
    link exactly as configured. */
-function paymentMessageText(methods, retainer) {
+function paymentMessageText(methods, retainer, flatService) {
   const lines = ['Hello, this is Always Precise Investigations.', ''];
-  if (retainer) lines.push(`Your agreed investigation retainer is ${retainer}.`, '');
+  if (retainer && flatService) lines.push(`Your agreed flat fee is ${retainer} (${flatService}).`, '');
+  else if (retainer) lines.push(`Your agreed investigation retainer is ${retainer}.`, '');
   lines.push(methods.length > 1 ? 'You may use either payment option:' : 'You may use this payment option:', '');
   for (const m of methods) lines.push(`${m.label}: ${m.handle}`, m.url, '');
   lines.push('Please contact us if you have any questions.', '', 'Thank you,', 'Always Precise Investigations');
@@ -18649,7 +18801,7 @@ async function paymentMessage(request, env) {
   const b = await readJson(request);
   const r = await cilPayResolve(env, cilPayWanted(b.methods));
   if (r.error) return json({ error: r.error, code: r.code }, 400);
-  let retainer = null, source = null, phone = '', name = '', linkId = null;
+  let retainer = null, source = null, phone = '', name = '', linkId = null, flatSvc = '';
   if (b.link_id) {
     if (await cilMissing(env)) return json({ error: CIL_SETUP, code: 'schema_missing' }, 503);
     const row = await cilRow(env, String(b.link_id));
@@ -18657,6 +18809,7 @@ async function paymentMessage(request, env) {
     if (row.revoked_at) {
       return json({ error: 'That intake was revoked, so its terms no longer stand.', code: 'link_revoked' }, 409);
     }
+    if (cilIsFlat(row)) flatSvc = row.flat_service_label || 'investigative service';
     linkId = row.id; phone = row.client_phone || ''; name = row.client_name || '';
     if (b.include_retainer === true) {
       retainer = centsMoney(row.retainer_cents, Boolean(row.retainer_cents % 100)); source = 'intake';
@@ -18669,7 +18822,7 @@ async function paymentMessage(request, env) {
     }
     retainer = centsMoney(c, Boolean(c % 100)); source = 'typed';
   }
-  return json({ ok: true, message: paymentMessageText(r.methods, retainer),
+  return json({ ok: true, message: paymentMessageText(r.methods, retainer, flatSvc),
     methods: r.methods.map(cilPublicMethod), retainer, retainer_source: source,
     link_id: linkId, client_name: name, client_phone: phone });
 }
@@ -18705,21 +18858,20 @@ function cilClientFields(b) {
   const email = cilText(b.client_email, 200);
   if (!phone && !email) return { error: "Enter the client's phone number or email address.", code: 'client_contact_required' };
   if (email && !cilEmailOk(email)) return { error: 'That email address does not look complete.', code: 'bad_email' };
-  const r = clientIntakeRetainer(b);
+  const r = clientIntakeAmounts(b, { optional: b.draft === true });
   if (r.error) return r;
-  const n = clientIntakeNonRefundable(b, r.retainer_cents, { optional: b.draft === true });
-  if (n.error) return n;
-  return { name, phone, email, ...r, ...n };
+  return { name, phone, email, ...r };
 }
 
 async function cilList(env) {
   if (await cilMissing(env)) return json({ error: CIL_SETUP, code: 'schema_missing' }, 503);
-  const pay = await cilPayCol(env);
+  const pay = await cilExtraCols(env);
   const { results } = await env.DB.prepare(
     `SELECT l.*, (SELECT 1 FROM submissions s WHERE s.case_no = l.case_no) AS sub_exists, ${pay}
        FROM client_intake_link l ORDER BY l.created_at DESC, l.id DESC LIMIT 500`).all();
   const now = nowIso();
-  return json({ links: (results || []).map(r => cilView(env, r, now)), options: cilOptions() });
+  return json({ links: (results || []).map(r => cilView(env, r, now)),
+    options: { ...cilOptions(), flat_ready: await cilFlatReady(env) } });
 }
 
 function cilOptions() {
@@ -18727,6 +18879,8 @@ function cilOptions() {
     presets: CLIENT_INTAKE_PRESETS.map(d => ({
       value: String(d), retainer: centsMoney(d * 100), retainer_cents: d * 100,
     })),
+    flat_services: CLIENT_INTAKE_FLAT_SERVICES.map(([value, label]) => ({ value, label })),
+    flat_scope_max: FLAT_SCOPE_MAX,
     hourly_cents: PERSONAL.hourly * 100, min_hours: PERSONAL.minHours,
     contract_version: CONTRACT_VERSION, min_hours_choices: MIN_HOURS_CHOICES,
     link_days: CLIENT_INTAKE_LINK_DAYS, max_cents: CLIENT_INTAKE_MAX_CENTS,
@@ -18737,14 +18891,11 @@ function cilOptions() {
    which is what the confirm step shows before a link exists. Writes nothing. */
 async function cilPreview(request, env) {
   const b = await readJson(request);
-  const r = clientIntakeRetainer(b);
+  const r = clientIntakeAmounts(b);
   if (r.error) return json({ error: r.error, code: r.code }, 400);
-  const n = clientIntakeNonRefundable(b, r.retainer_cents);
-  if (n.error) return json({ error: n.error, code: n.code }, 400);
-  Object.assign(r, n);
   const plan = cilPlan(b);
   if (plan.error) return json(plan, 400);
-  const terms = clientIntakeTerms({ ...r, hourly_cents: PERSONAL.hourly * 100, ...plan });
+  const terms = clientIntakeTerms({ ...r, ...plan });
   return json({ ok: true, retainer_cents: r.retainer_cents, nonref_cents: r.nonref_cents, terms });
 }
 
@@ -18754,11 +18905,13 @@ async function cilPreview(request, env) {
    changing them is a revoke and a fresh intake, never an edit underneath a
    link the client may already have open. */
 function cilPlan(b) {
-  if (!b.contract_version) return { min_hours: PERSONAL.minHours, terms_version: CLIENT_INTAKE_TERMS_VERSION };
+  const hourly_cents = PERSONAL.hourly * 100;
+  if (b.billing_type === 'flat_fee') return { hourly_cents: 0, min_hours: 0, terms_version: FLAT_TERMS_VERSION };
+  if (!b.contract_version) return { hourly_cents, min_hours: PERSONAL.minHours, terms_version: CLIENT_INTAKE_TERMS_VERSION };
   if (b.contract_version !== CONTRACT_VERSION) return { error: 'Refresh the contract form and review the terms again.', code: 'contract_version' };
   const mh = minHoursFor(b.min_hours);
   if (mh.error) return mh;
-  return { min_hours: mh.hours, terms_version: CONTRACT_VERSION };
+  return { hourly_cents, min_hours: mh.hours, terms_version: CONTRACT_VERSION };
 }
 async function cilSave(request, env, user, id) {
   if (await cilMissing(env)) return json({ error: CIL_SETUP, code: 'schema_missing' }, 503);
@@ -18769,9 +18922,12 @@ async function cilSave(request, env, user, id) {
   if (f.error) return json({ error: f.error, code: f.code }, 400);
   const draft = b.draft === true;
   if (!draft && b.confirm_terms !== true) {
-    return json({ error: 'Confirm the retainer and non-refundable amount before creating the link.',
+    return json({ error: `Confirm the ${f.choice === FLAT_CHOICE ? 'flat fee and what it covers'
+      : 'retainer and non-refundable amount'} before creating the link.`,
                   code: 'terms_not_confirmed' }, 400);
   }
+  const flat = f.choice === FLAT_CHOICE;
+  if (flat && !(await cilFlatReady(env))) return json({ error: CIL_SETUP, code: 'schema_missing' }, 503);
   /* PAYMENT OPTIONS WITH THE INTAKE — checked before anything is written, so a
      refused choice never leaves a link behind without the options asked for. */
   let payIds = null;
@@ -18784,20 +18940,32 @@ async function cilSave(request, env, user, id) {
   const now = nowIso();
   const token = draft ? null : randomHex(32);
   const expires = draft ? null : new Date(Date.now() + CLIENT_INTAKE_LINK_DAYS * 86400_000).toISOString();
+  /* THE SERVICE AND ITS SCOPE ARE PART OF THE TERMS, so they are written in
+     the link's own transaction and under its own lock: never one without the
+     other, and never changed beneath a link that already exists. */
+  const open = 'EXISTS (SELECT 1 FROM client_intake_link WHERE id = ? AND token IS NULL AND revoked_at IS NULL)';
+  const flatInto = (linkId, where, ...more) => env.DB.prepare(
+    `INSERT INTO client_intake_flat (link_id, service, service_label, scope, set_by, set_at)
+     SELECT ?, ?, ?, ?, ?, ? WHERE ${where}
+     ON CONFLICT(link_id) DO UPDATE SET service = excluded.service, service_label = excluded.service_label,
+       scope = excluded.scope, set_by = excluded.set_by, set_at = excluded.set_at`)
+    .bind(linkId, f.flat_service, f.flat_service_label, f.flat_scope, user.id, now, ...more);
+  const trail = `${centsMoney(f.retainer_cents)} ${flat ? `flat fee — ${f.flat_service_label}` : 'retainer'}`;
   if (!id) {
     id = 'CIL-' + randomHex(16);
-    await env.DB.prepare(
+    const insert = env.DB.prepare(
       `INSERT INTO client_intake_link (id, token, client_name, client_phone, client_email,
          retainer_choice, retainer_cents, nonref_cents, hourly_cents, min_hours, terms_version,
          terms_confirmed_by, terms_confirmed_at, created_by, created_at, updated_at,
          link_created_at, expires_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(id, token, f.name, f.phone, f.email || null, f.choice, f.retainer_cents, f.nonref_cents,
-        PERSONAL.hourly * 100, plan.min_hours, plan.terms_version,
+        plan.hourly_cents, plan.min_hours, plan.terms_version,
         draft ? null : user.id, draft ? null : now, user.id, now, now,
-        draft ? null : now, expires).run();
+        draft ? null : now, expires);
+    await env.DB.batch(flat ? [insert, flatInto(id, '1 = 1')] : [insert]);
     await cilEvent(env, id, draft ? 'draft_saved' : 'link_created',
-      `${centsMoney(f.retainer_cents)} retainer`, user.id);
+      trail, user.id);
     await cilSavePay(env, user, id, payIds);
     return json({ ok: true, link: cilView(env, await cilRow(env, id)) }, 201);
   }
@@ -18809,20 +18977,26 @@ async function cilSave(request, env, user, id) {
   }
   /* `token IS NULL` IN THE STATEMENT, so two taps on Create Link cannot mint
      two tokens for one row: the second matches nothing. */
-  const r = await env.DB.prepare(
+  const update = env.DB.prepare(
     `UPDATE client_intake_link SET token = ?, client_name = ?, client_phone = ?, client_email = ?,
        retainer_choice = ?, retainer_cents = ?, nonref_cents = ?, hourly_cents = ?, min_hours = ?,
        terms_version = ?, terms_confirmed_by = ?, terms_confirmed_at = ?, updated_at = ?,
        link_created_at = ?, expires_at = ?
      WHERE id = ? AND token IS NULL AND revoked_at IS NULL`)
     .bind(token, f.name, f.phone, f.email || null, f.choice, f.retainer_cents, f.nonref_cents,
-      PERSONAL.hourly * 100, plan.min_hours, plan.terms_version,
-      draft ? null : user.id, draft ? null : now, now, draft ? null : now, expires, id).run();
+      plan.hourly_cents, plan.min_hours, plan.terms_version,
+      draft ? null : user.id, draft ? null : now, now, draft ? null : now, expires, id);
+  /* The flat-fee row goes first, while the link is still open to edit; a draft
+     changed back to a retainer drops it. */
+  const side = flat ? [flatInto(id, open, id)]
+    : (await cilFlatReady(env)) ? [env.DB.prepare(`DELETE FROM client_intake_flat WHERE link_id = ? AND ${open}`).bind(id, id)]
+    : [];
+  const r = (await env.DB.batch([...side, update])).pop();
   if (!r.meta || !r.meta.changes) {
     return json({ error: 'This intake already has a link, so its terms are fixed.', code: 'terms_locked' }, 409);
   }
   await cilEvent(env, id, draft ? 'draft_saved' : 'link_created',
-    `${centsMoney(f.retainer_cents)} retainer`, user.id);
+    trail, user.id);
   await cilSavePay(env, user, id, payIds);
   return json({ ok: true, link: cilView(env, await cilRow(env, id)) });
 }
@@ -18919,10 +19093,10 @@ async function cilAct(request, env, user, id, act) {
       return json({ error: 'Too many emails in the last minute. Wait a moment and try again.' }, 429);
     }
     const url = cilUrl(env, row.token);
-    const text = cilMessage(url);
+    const text = cilMessage(url, cilIsFlat(row));
     const html = `<div style="font-family:'Segoe UI',Arial,sans-serif;color:#1c2531;line-height:1.6;max-width:520px">
   <p>Hello, this is Always Precise Investigations. Please complete your confidential client intake
-     form using the secure link below. Your agreed retainer and payment terms are included for
+     form using the secure link below. Your agreed ${cilIsFlat(row) ? 'flat fee' : 'retainer'} and payment terms are included for
      review before signing.</p>
   <p><a href="${escHtml(url)}" style="display:inline-block;background:#2f7d90;color:#fff;
      text-decoration:none;font-weight:700;padding:12px 22px;border-radius:8px">Open your secure intake</a></p>
@@ -18978,7 +19152,7 @@ async function cilRead(env, id) {
     link: cilView(env, row),
     /* A draft may not carry its non-refundable figure yet, and terms drawn
        with a blank one would print an amount nobody entered. */
-    terms: row.nonref_cents == null ? null : clientIntakeTerms(row),
+    terms: cilTermsReady(row) ? clientIntakeTerms(row) : null,
     accepted_terms: accepted, accepted_terms_hash: row.accepted_terms_hash || null,
     signature_hash: row.signature_hash || null,
     submission, events: results || [],
@@ -18996,7 +19170,7 @@ const CIL_GONE = 'This intake link is not valid. Please contact Always Precise I
 
 async function cilByToken(env, token) {
   if (!CIL_TOKEN_RE.test(token)) return null;
-  const pay = await cilPayCol(env);
+  const pay = await cilExtraCols(env);
   return env.DB.prepare(`SELECT l.*, ${pay} FROM client_intake_link l WHERE l.token = ?`).bind(token).first();
 }
 
@@ -19057,7 +19231,7 @@ async function cilPublicRead(env, token) {
    subject is required — a client often does not know — and a field the client
    marked "I don't know" carries `<field>_status: 'unknown'` beside an EMPTY
    value (the INTAKE-NA rule: never a placeholder in a data field). */
-function cilSubmittedFields(b, contract) {
+function cilSubmittedFields(b, contract, flat) {
   const t = (k, n = 300) => cilText(b[k], n);
   const long = k => cilText(b[k], 4000);
   const f = {
@@ -19090,6 +19264,14 @@ function cilSubmittedFields(b, contract) {
       else f[k] = '';
       f[k + '_status'] = 'unknown';
     }
+  }
+  if (flat) {
+    /* The office chose the service, so the client is not asked for a type, and
+       a flat-fee service has no surveillance to place: nothing is read here. */
+    const svc = CLIENT_INTAKE_FLAT_SERVICES.find(([id]) => id === flat.flat_service);
+    f.investigation_type = svc ? svc[2] : 'other';
+    f.type_other = f.investigation_type === 'other' ? flat.flat_service_label || '' : '';
+    f.start_location = ''; f.safety_notes = '';
   }
   if (!f.full_name) return { error: 'Please enter your full legal name.', code: 'full_name_required' };
   if (!f.phone && !f.email) {
@@ -19138,7 +19320,8 @@ function cilSubmittedFields(b, contract) {
    never from inference. */
 function cilPayload(caseNo, row, f, terms, termsHash, sig, signedName, signedAt) {
   const label = (list, v) => (list.find(([k]) => k === v) || [, ''])[1];
-  const type = f.investigation_type === 'other' && f.type_other
+  const flat = cilIsFlat(row);
+  const type = flat ? row.flat_service_label || 'Investigative service' : f.investigation_type === 'other' && f.type_other
     ? `Other — ${f.type_other}` : label(CLIENT_INTAKE_TYPES, f.investigation_type);
   const vehicle = [f.vehicle_year, f.vehicle_color, f.vehicle_make, f.vehicle_model]
     .filter(Boolean).join(' ')
@@ -19154,7 +19337,7 @@ function cilPayload(caseNo, row, f, terms, termsHash, sig, signedName, signedAt)
     f.subject_photo && `Photo available: ${f.subject_photo}`,
   ].filter(Boolean).join('\n');
   const notes = [
-    f.preferred_times && `Preferred dates / times: ${f.preferred_times}`,
+    f.preferred_times && `${flat ? 'Timing' : 'Preferred dates / times'}: ${f.preferred_times}`,
     f.start_location && `Starting location: ${f.start_location}`,
     f.safety_notes && `Access, parking and safety: ${f.safety_notes}`,
     f.other_info && `Other people, vehicles or locations: ${f.other_info}`,
@@ -19177,11 +19360,13 @@ function cilPayload(caseNo, row, f, terms, termsHash, sig, signedName, signedAt)
     ...(f.subject_address_status ? { subject_address_status: 'unknown' } : {}),
     ...(f.vehicle_status ? { subject_description_status: desc ? undefined : 'unknown' } : {}),
     client_intake: f,
-    retainer_terms: {
+    ...(flat ? { billing_model: 'flat_fee', flat_fee_terms: {
+      flat_fee_cents: row.retainer_cents, nonrefundable_cents: row.nonref_cents,
+      version: row.terms_version, hash: termsHash, terms } } : { retainer_terms: {
       retainer_cents: row.retainer_cents, nonrefundable_cents: row.nonref_cents,
       hourly_cents: row.hourly_cents, min_hours: row.min_hours,
       version: row.terms_version, hash: termsHash, terms,
-    },
+    } }),
     terms_acknowledged: true, consent: true,
     signed_name: signedName, signed_at: signedAt, signature: sig,
   };
@@ -19230,13 +19415,13 @@ async function cilPublicSubmit(request, env, token) {
       + 'them again and sign.', code: 'terms_changed' }, 409);
   }
   if (b.terms_acknowledged !== true) {
-    return json({ error: 'Please confirm that you have reviewed the retainer and payment terms.',
+    return json({ error: `Please confirm that you have reviewed the ${cilIsFlat(row) ? 'flat fee' : 'retainer'} and payment terms.`,
                   code: 'terms_not_acknowledged' }, 400);
   }
   if (b.agree !== true) {
     return json({ error: 'Please check the box to agree to the authorization.', code: 'agree_required' }, 400);
   }
-  const v = cilSubmittedFields(b, row.terms_version === CONTRACT_VERSION);
+  const v = cilSubmittedFields(b, row.terms_version === CONTRACT_VERSION, cilIsFlat(row) ? row : null);
   if (v.error) return json({ error: v.error, code: v.code }, 400);
   const signedName = cilText(b.signed_name, 120);
   if (!signedName) return json({ error: 'Please type your full name to sign.', code: 'signed_name_required' }, 400);
@@ -19346,6 +19531,7 @@ const EXPECTED_TABLES = [
   'sent_document', 'document_send_attempt', 'document_acceptance', 'document_record_copy',
   'packet_generation', 'sent_document_custom',
   'client_intake_link', 'client_intake_event', 'client_intake_payopt',
+  'client_intake_flat',
   'spam_quarantine', 'spam_event',
 ];
 
@@ -20365,7 +20551,7 @@ async function assistantInvoicePreview(env, caseNo) {
       'SELECT retainer_amount FROM case_retainer WHERE case_no = ?').bind(caseNo).first();
     const opening = openingInvoiceLine(await caseAgreement(env, caseNo),
       ret && ret.retainer_amount != null ? Number(ret.retainer_amount) : PERSONAL.retainer,
-      isFlatFeeSub(sub));
+      flatFeeLine(sub));
     lines.push({ description: opening.description, qty: 1, rate: null, amount: opening.amount });
     clientNotes = opening.note;
   }

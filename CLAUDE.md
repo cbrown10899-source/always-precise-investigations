@@ -2104,6 +2104,24 @@ portal's one writer over `#cidoc`, signature after section 7 and restating the
 accepted figures. **Two additive tables — a manual `portal-setup.yml` dispatch
 after merge.**
 
+### Billing type: a flat fee is one price, with no surveillance minimum
+
+Owner, 2026-12-21: *"i need a flat fee choice on here for things such as background
+check"*, and *"surveillance minimum on this one could confuse the client"*. F1–F6 in
+`case-portal/CLIENT-INTAKE-LINKS.md`. The form opens on Hourly / retainer, unchanged;
+**Flat fee** asks for a service, a price, what it covers and an optional
+non-refundable portion.
+
+**NOTHING THE CLIENT READS SAYS RETAINER, HOURLY, MINIMUM OR SURVEILLANCE** — terms,
+all eight steps, payment options, texts, email, signed PDF. The suites read every one
+of them for those words. The scheduling step's surveillance address goes too.
+
+**AFTER SIGNING IT IS THE EXISTING FLAT FEE.** `payload.billing_model = 'flat_fee'` is
+read by `isFlatFeeSub` and `legalSvcExpr` beside the legal marker, so every feed,
+invoice and statement that already said "Flat fee" says it here. The list row's key is
+still `legal_model`. **`client_intake_flat` needs one `portal-setup.yml` dispatch**;
+until then only Flat fee is refused, by name.
+
 ### Send Payment Options — the firm's accounts, the agreed figure, and no payment
 
 Owner brief 2026-11-05; P1–P6 in `case-portal/CLIENT-INTAKE-LINKS.md`. The office can
