@@ -19196,7 +19196,54 @@ function cilRefusal(row, now) {
   return null;
 }
 
-async function cilPublicRead(env, token) {
+/* THE OFFICE IS TOLD THE FIRST TIME A CLIENT OPENS THEIR LINK (owner,
+   2026-12-21: "client has viewed your intake" — "sent to us not client").
+
+   One email per link, to the business notification email, naming the client;
+   its subject names nobody, because a subject shows on a lock screen. With no
+   business address set, whoever takes the intake alerts is told instead, with
+   no name — the alert rule. The client's address is never a recipient, the
+   link itself is never in it, and it never throws: opening the form must not
+   depend on an email. */
+async function cilOpenedNotice(env, row, openedAt) {
+  try {
+    if (!env.RESEND_API_KEY) return;
+    const office = String((await billingSettings(env)).owner_record_email || '').trim();
+    let to = office ? [office] : [];
+    if (!office && !(await missingTables(env)).includes('notify_recipient')) {
+      const { results } = await env.DB.prepare(
+        `SELECT email FROM notify_recipient WHERE enabled = 1 AND alert_intakes = 1
+           AND email IS NOT NULL AND TRIM(email) != ''`).all();
+      to = (results || []).map(x => String(x.email).trim());
+    }
+    if (!to.length) return;
+    if (!(await withinRateLimit(env, 'mail'))) {
+      await recordAlertFailure(env, 'intakes', '', 'rate_limited', to.length);
+      return;
+    }
+    const lines = [
+      office ? `${row.client_name} opened their intake link.` : 'A client opened their intake link.',
+      ...(office ? [`Contract: ${cilIsFlat(row) ? `Flat fee — ${row.flat_service_label || 'service'}` : 'Hourly / retainer'}`] : []),
+      `Opened: ${receiptWhen(openedAt)}`,
+      'They have not signed yet.',
+      'See it in the portal under Client Intakes.',
+    ];
+    const html = `<div style="font:15px/1.5 system-ui,sans-serif">${lines.map(l => `<p>${escHtml(l)}</p>`).join('')}</div>`;
+    let sent = 0;
+    for (const addr of to) {
+      const m = await sendMail(env, { to: addr, subject: 'A client opened their intake link',
+        text: lines.join('\n\n'), html });
+      if (m.sent) sent++;
+    }
+    if (!sent) await recordAlertFailure(env, 'intakes', '', 'send_failed', to.length);
+  } catch (e) { console.error('intake opened notice failed', e && e.message ? e.message : e); }
+}
+
+/* The runtime's own context for a request, for work that may finish after the
+   reply. Absent in tests, where the work is awaited instead. */
+const AFTER_REPLY = new WeakMap();
+
+async function cilPublicRead(env, token, ctx) {
   if (await cilMissing(env)) {
     return json({ error: 'This form is not available right now. Please try again later.' }, 503);
   }
@@ -19209,11 +19256,21 @@ async function cilPublicRead(env, token) {
   if (refused) return refused;
   /* OPENED is recorded here and nowhere else — this route is only reached by
      the page's own script reading the fragment, never by a link preview. */
+  /* THE FIRST OPEN IS CLAIMED IN THE STATEMENT, so two tabs opening at once
+     are one first open: one line on the trail and one email to the office. */
+  const first = await env.DB.prepare(
+    'UPDATE client_intake_link SET first_viewed_at = ? WHERE id = ? AND first_viewed_at IS NULL')
+    .bind(now, row.id).run();
   await env.DB.prepare(
-    `UPDATE client_intake_link SET view_count = view_count + 1,
-       first_viewed_at = COALESCE(first_viewed_at, ?), last_viewed_at = ? WHERE id = ?`)
-    .bind(now, now, row.id).run();
-  if (!row.first_viewed_at) await cilEvent(env, row.id, 'opened', null, null);
+    'UPDATE client_intake_link SET view_count = view_count + 1, last_viewed_at = ? WHERE id = ?')
+    .bind(now, row.id).run();
+  if (first.meta && first.meta.changes) {
+    await cilEvent(env, row.id, 'opened', null, null);
+    /* After the answer where the runtime allows it, so the client's page never
+       waits on an email. */
+    const notice = cilOpenedNotice(env, row, now);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(notice); else await notice;
+  }
   const terms = clientIntakeTerms(row);
   return json({
     ok: true,
@@ -22665,7 +22722,7 @@ async function route(request, env) {
      client has no account — so the 256-bit token is the credential, and it
      opens exactly one form: this link's terms to read, and one submission. */
   let cil = p.match(/^\/client-intake\/([0-9a-f]{64})$/);
-  if (cil && method === 'GET') return cilPublicRead(env, cil[1]);
+  if (cil && method === 'GET') return cilPublicRead(env, cil[1], AFTER_REPLY.get(request));
   cil = p.match(/^\/client-intake\/([0-9a-f]{64})\/submit$/);
   if (cil && method === 'POST') return cilPublicSubmit(request, env, cil[1]);
 
@@ -24922,7 +24979,8 @@ async function route(request, env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    if (ctx && ctx.waitUntil) AFTER_REPLY.set(request, ctx);
     let res;
     try {
       // A cross-origin caller is never legitimate here: the page is served from
