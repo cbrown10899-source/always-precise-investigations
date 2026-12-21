@@ -2279,6 +2279,19 @@ CREATE TABLE IF NOT EXISTS client_intake_payopt (
   set_at     TEXT    NOT NULL
 );
 
+-- A FLAT-FEE INTAKE'S SERVICE AND SCOPE (owner, 2026-12-21). One row per link
+-- billed as a flat fee: which service, its name as the client reads it, and
+-- what the fee covers. The fee itself is the link's own retainer_cents, with
+-- retainer_choice = 'flat'. Absent row means the link is billed by retainer.
+CREATE TABLE IF NOT EXISTS client_intake_flat (
+  link_id       TEXT    PRIMARY KEY,
+  service       TEXT    NOT NULL,                -- background | locate | process | civil | other
+  service_label TEXT    NOT NULL,
+  scope         TEXT    NOT NULL,                -- '' only on a draft
+  set_by        INTEGER REFERENCES users(id),
+  set_at        TEXT    NOT NULL
+);
+
 -- PUBLIC-FORM SPAM QUARANTINE (owner brief 2026-11-15). A public submission
 -- that scores as spam is filed here for the office to review instead of being
 -- written to submissions, and no alert goes. Nothing is deleted from it:

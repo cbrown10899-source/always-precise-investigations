@@ -24837,6 +24837,93 @@ section('Contract Send uses the confirmed office record');
     && actual.submission.payload.client_intake.start_location.startsWith('Address unknown'));
 }
 
+section('Flat-fee client intake: one price, and no surveillance minimum, hourly rate or retainer anywhere');
+{
+  const { env, admin } = await cilSetup();
+  const flat = { billing_type: 'flat_fee', flat_service: 'background', flat_fee: '750', non_refundable: '',
+    flat_scope: 'Criminal, civil and address history for one named person.\nWritten report.' };
+  const opts = (await jsonOf(await call(env, '/client-intakes', { cookie: admin }))).options;
+  ok('the services offered include background check and none is surveillance', opts.flat_ready === true
+     && opts.flat_services.some(x => x.label === 'Background check') && !/surveillance/i.test(JSON.stringify(opts.flat_services)));
+  for (const [why, over, code] of [['no service', { flat_service: '' }, 'flat_service_required'],
+    ['a surveillance service', { flat_service: 'surveillance' }, 'flat_service_required'],
+    ['Other with no name', { flat_service: 'other' }, 'flat_service_required'],
+    ['no fee', { flat_fee: '' }, 'bad_flat_fee'], ['a zero fee', { flat_fee: '0' }, 'bad_flat_fee'],
+    ['a negative fee', { flat_fee: '-750' }, 'bad_flat_fee'], ['no scope', { flat_scope: '  ' }, 'flat_scope_required'],
+    ['a scope past the limit', { flat_scope: 'x'.repeat(1001) }, 'flat_scope_too_long'],
+    ['a non-refundable portion over the fee', { non_refundable: '750.01' }, 'non_refundable_over_retainer'],
+    ['no confirmation', { confirm_terms: false }, 'terms_not_confirmed']]) {
+    const bad = await cilMake(env, admin, { ...flat, ...over });
+    ok(`${why} is refused by name`, bad.res.status === 400 && bad.j.code === code
+       && !/retainer/i.test(bad.j.error), JSON.stringify(bad.j));
+  }
+  const pv = await jsonOf(await call(env, '/client-intakes/preview', { method: 'POST', cookie: admin, body: flat }));
+  const { j } = await cilMake(env, admin, { ...flat, include_payment: true, payment_methods: 'both' });
+  const url = '/client-intake/' + cilTok(j.link);
+  const rd = await jsonOf(await call(env, url));
+  ok('the preview is the client\'s own terms', JSON.stringify(pv.terms) === JSON.stringify(rd.terms));
+  const words = JSON.stringify([rd.terms, rd.payment, j.link.message]);
+  ok('nothing the client is sent mentions a retainer, an hourly rate, a minimum or surveillance',
+     !/retainer|hour|minimum|surveillance/i.test(words) && words.includes('$750'), words);
+  ok('and with none typed, no non-refundable portion is stated', !/non-refundable/i.test(words));
+  const pm = await jsonOf(await call(env, '/payment-options/message', { method: 'POST', cookie: admin,
+    body: { methods: 'both', include_retainer: true, link_id: j.link.id } }));
+  ok('the payment text names the flat fee', pm.message.includes('Your agreed flat fee is $750 (Background check).')
+     && !/retainer/i.test(pm.message), pm.message);
+  const locked = await call(env, '/client-intakes/' + j.link.id, { method: 'POST', cookie: admin,
+    body: { client_name: 'X', client_phone: '434-555-0111', confirm_terms: true, ...flat, flat_scope: 'Something else' } });
+  const still = await jsonOf(await call(env, '/client-intakes/' + j.link.id, { cookie: admin }));
+  ok('once a link exists its service and scope are locked', locked.status === 409 && still.terms.scope === flat.flat_scope);
+
+  const sub = await jsonOf(await call(env, url + '/submit', { method: 'POST',
+    body: cilClientBody(rd, { investigation_type: 'surveillance', start_location: 'Forged', flat_fee: '1' }) }));
+  ok('the client signs without being asked where surveillance begins', sub.ok === true && !!sub.case_no, JSON.stringify(sub));
+  const done = await jsonOf(await call(env, '/client-intakes/' + j.link.id, { cookie: admin }));
+  const p = done.submission.payload;
+  ok('the record holds the office\'s service and price, not the client\'s', p.service === 'Background check'
+     && p.billing_model === 'flat_fee' && p.flat_fee_terms.flat_fee_cents === 75000 && !p.retainer_terms
+     && p.client_intake.investigation_type === 'background' && !JSON.stringify(p).includes('Forged'));
+  ok('and the accepted terms are the ones signed', JSON.stringify(done.accepted_terms) === JSON.stringify(rd.terms));
+
+  const ws = await jsonOf(await call(env, `/cases/${sub.case_no}/workspace`, { cookie: admin }));
+  const m = ws.authorization.retainer;
+  ok('the case holds a $750 flat fee with nothing received and no hourly drawdown', m.model === 'fixed'
+     && m.service_label === 'Background check' && m.amount === 750 && m.received_total === 0
+     && m.remaining === null && m.approx_hours_remaining === null, JSON.stringify(m));
+  const row = (await jsonOf(await call(env, '/submissions', { cookie: admin }))).submissions.find(r => r.case_no === sub.case_no);
+  ok('the case list knows it is a flat fee', row.legal_model === 'fixed' && !row.legal && !('legal_svc' in row));
+  const inv = await jsonOf(await call(env, `/cases/${sub.case_no}/invoices`, { method: 'POST', cookie: admin,
+    body: { from_authorization: true } }));
+  ok('its invoice bills the service at the fee and says nothing about a retainer',
+     inv.invoice && inv.invoice.lines[0].description === 'Background check — Flat Fee'
+     && inv.invoice.lines[0].amount === 750 && !/retainer/i.test(String(inv.invoice.client_notes || ''))
+     && inv.invoice.retainer.model === 'fixed', JSON.stringify(inv).slice(0, 400));
+  const pk = await jsonOf(await call(env, `/cases/${sub.case_no}/record-packet`, { cookie: admin }));
+  ok('the record packet names it a flat fee', JSON.stringify(pk).includes('"term":"Flat fee"'));
+
+  /* A non-refundable portion, stated because it was typed. */
+  const nr = await cilMake(env, admin, { ...flat, flat_service: 'other', flat_service_other: 'Vehicle history', non_refundable: '100.50' });
+  const nt = (await jsonOf(await call(env, '/client-intake/' + cilTok(nr.j.link)))).terms;
+  ok('a typed non-refundable portion is stated exactly, with cents throughout', nt.service === 'Vehicle history'
+     && nt.flat_fee === '$750.00' && nt.acknowledgment.includes('of which $100.50 is non-refundable'));
+
+  /* Drafts move between the two kinds without leaving terms behind. */
+  const d = await cilMake(env, admin, { ...flat, flat_scope: '', draft: true });
+  ok('a draft may leave the scope for later', d.res.status === 201 && d.j.link.status === 'draft' && d.j.link.billing === 'flat_fee');
+  const back = await jsonOf(await call(env, '/client-intakes/' + d.j.link.id, { method: 'POST', cookie: admin,
+    body: { client_name: 'J', client_phone: '434-555-0111', retainer_choice: '2000', non_refundable: '500', confirm_terms: true } }));
+  ok('a draft changed back to a retainer is an ordinary retainer link', back.link.billing === 'retainer'
+     && back.link.hourly_cents === 10000 && back.link.min_hours === 4 && !/flat fee/i.test(back.link.message)
+     && !(await env.DB.prepare('SELECT 1 FROM client_intake_flat WHERE link_id = ?').bind(d.j.link.id).first()));
+
+  await env.DB.prepare('DROP TABLE client_intake_flat').run();
+  const early = await cilMake(env, admin, flat);
+  const plain = await cilMake(env, admin, { retainer_choice: '2000' });
+  ok('before portal-setup runs, flat fee is refused by name and retainers work as before',
+     early.res.status === 503 && early.j.code === 'schema_missing' && plain.res.status === 201
+     && (await jsonOf(await call(env, '/client-intakes', { cookie: admin }))).options.flat_ready === false);
+}
+
 section('Client intake links: the retainers are offered, and the non-refundable amount is typed');
 {
   const { env, admin } = await cilSetup();

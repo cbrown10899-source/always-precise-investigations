@@ -89,6 +89,26 @@ directory is never deployed.
   sit above the screen's bottom edge with page space below it; it also passes with a
   deliberately long unbroken value, so the layout does not depend on the wording.
 
+## Flat fee (owner, 2026-12-21)
+
+- **F1 — One link, two kinds of billing.** `billing_type: 'flat_fee'` on create, draft
+  and preview. The row is `retainer_choice = 'flat'`, `retainer_cents` = the fee,
+  `hourly_cents` and `min_hours` = 0. Every retainer link is unchanged.
+- **F2 — Service and scope are terms.** `client_intake_flat` holds them, written in the
+  link's own transaction and under its own lock. Scope is required for a link and
+  optional on a draft. No surveillance service is offered.
+- **F3 — The non-refundable portion is optional and never assumed.** Blank is NULL,
+  meaning "not stated", and the terms then do not mention one. `cilTermsReady` is the
+  reader; do not test `nonref_cents` for readiness.
+- **F4 — The client is not asked what the office already chose.** Step 2 shows the
+  service, step 6 is Timing with no surveillance address, and a posted type or start
+  location is ignored.
+- **F5 — The case is an existing flat-fee case.** `billing_model` and `flat_fee_terms`
+  on the submission; the fee is in `case_retainer`; `privateFlatFor` reads the marker.
+  The invoice line is "<service> — Flat Fee".
+- **F6 — No fillable PDF.** That two-page form prints the retainer and the daily
+  minimum, so it is not offered for a flat fee. The signed PDF is.
+
 ## Send Payment Options (owner brief 2026-11-05)
 
 - **P1 — The accounts are the configured ones, read live.** `paymentOptionsFor` in the
@@ -129,3 +149,6 @@ public route answer 503 naming the workflow, and nothing else changes.
 `client_intake_payopt` arrived after the first two (2026-11-05) and needs its own
 dispatch. Until it runs, intakes work exactly as before, the stand-alone message works,
 and only *Include Payment Options With Intake* answers 503 naming the workflow.
+
+`client_intake_flat` arrived 2026-12-21 and needs its own dispatch. Until it runs, only
+flat-fee intakes answer 503.
