@@ -16,6 +16,7 @@
  *   GET  /recent            auth   — summary, recent page views and alerts (dashboard + service worker)
  *   GET  /visitors          auth   — one card per recent visitor (journeys)
  *   GET  /visitor?id=       auth   — one visitor's journey, in the order it happened
+ *   POST /classify          auth   — mark a visitor as diagnostic, or put it back with customers
  *   GET  /vapid-public-key  public — the push public key (not a secret)
  *   GET  /health            public — liveness, and whether journeys are set up
  *
@@ -108,6 +109,45 @@ const BOT_UA = new RegExp([
   'claudebot', 'anthropic', 'perplexity', 'ccbot', 'google-extended', 'applebot',
   'amazonbot', 'duckduckbot', 'yandex', 'baiduspider', 'sogou', 'exabot', 'ia_archiver',
 ].join('|'), 'i');
+
+/* ---------------------------------------------------- diagnostic traffic */
+
+/*
+ * Tests are not customers, and they are not deleted either (owner, 2026-12-23).
+ * A diagnostic visitor keeps its whole journey; it is listed apart, raises no
+ * alert and is left out of every customer figure.
+ *
+ * WHAT MAKES ONE, AND NOTHING ELSE DOES:
+ *   - the browser names itself as an assistant's own app (this list), or the
+ *     request carries ChatGPT agent's signature header;
+ *   - the owner marks it, by signing in to the dashboard in that browser or on
+ *     the visitor's own screen — and can put it back.
+ * Never a city, an address, a network, a provider or an ordinary browser: a
+ * customer on the owner's own internet provider is a customer. A visitor who
+ * ARRIVES FROM chatgpt.com or claude.ai in a normal browser is a customer too,
+ * which is why this reads the browser and never the referrer.
+ *
+ * The mark is a row in visitor_meta, `diag:<visitor id>`, so it needed no new
+ * table, and removing it restores the visitor exactly as it was.
+ */
+const DIAG_UA = /(?:^|\s)(?:Claude|ChatGPT|Codex)\/\d/;
+const DIAG_LABEL = Object.freeze({
+  assistant: 'AI assistant app',
+  owner: 'Your own browser',
+  marked: 'Marked as a test by you',
+});
+const DIAG_ROW = "SELECT 1 FROM visitor_meta m WHERE m.k = 'diag:' || ";
+
+function isAssistantApp(request) {
+  return DIAG_UA.test(request.headers.get('user-agent') || '')
+    || /^"?https:\/\/chatgpt\.com"?$/.test((request.headers.get('signature-agent') || '').trim());
+}
+async function markDiagnostic(env, vid, why) {
+  await env.VDB.prepare('INSERT INTO visitor_meta (k, v) VALUES (?1, ?2) ON CONFLICT(k) DO NOTHING')
+    .bind(`diag:${vid}`, why).run();
+}
+const isDiagnostic = async (env, vid) =>
+  Boolean(await env.VDB.prepare('SELECT v FROM visitor_meta WHERE k = ?1').bind(`diag:${vid}`).first());
 
 /* ------------------------------------------------------------------ utils */
 
@@ -744,6 +784,7 @@ async function afterJourney(env, vid, now, facts) {
   const place = placeOf(ses || {});
   const was = r.visitor;
   let alert = null;
+  if (await isDiagnostic(env, vid)) return { tier: r.after.tier, score: r.after.score, alerted: null };
   if (facts.newIntake) {
     const label = SERVICE_LABEL[facts.newIntake.service];
     /* No request number on a lock screen — the same rule the portal applies
@@ -892,6 +933,8 @@ async function sweepJourneys(env, now) {
     db.prepare('DELETE FROM visitor_session WHERE last_at < ?1').bind(cut),
     db.prepare('DELETE FROM visitor WHERE last_at < ?1').bind(cut),
     db.prepare('DELETE FROM visitor_alert WHERE at < ?1').bind(now - ALERT_KEEP_DAYS * 86_400_000),
+    // A mark leaves only with the visitor it describes.
+    db.prepare("DELETE FROM visitor_meta WHERE k LIKE 'diag:%' AND substr(k, 6) NOT IN (SELECT id FROM visitor)"),
   ]);
   return true;
 }
@@ -991,6 +1034,7 @@ function visitorCard(r, now) {
     tier_label: TIER_LABEL[r.tier] || TIER_LABEL.browsing,
     interest,
     new_intake: newIntake,
+    diagnostic: r.diag ? DIAG_LABEL[r.diag] || DIAG_LABEL.marked : null,
   };
 }
 
@@ -999,6 +1043,7 @@ const CARD_SQL = `
          v.intake_case, v.intake_at, v.intake_service,
          s.id AS session_id, s.current_path, s.landing_path, s.source, s.ref_host, s.city, s.region, s.country,
          s.last_at AS seen_at, s.started_at AS seen_started, s.engaged_ms AS seen_engaged,
+         (SELECT m.v FROM visitor_meta m WHERE m.k = 'diag:' || v.id) AS diag,
          (SELECT COUNT(*) FROM visitor_session w WHERE w.visitor_id = v.id AND w.started_at >= ?2) AS visits7
     FROM visitor v
     JOIN visitor_session s ON s.id = (SELECT x.id FROM visitor_session x WHERE x.visitor_id = v.id ORDER BY x.last_at DESC LIMIT 1)`;
@@ -1006,9 +1051,32 @@ const CARD_SQL = `
 async function handleVisitors(env) {
   if (!env.VDB) return json({ ok: false, code: 'journeys_not_set_up' });
   const now = Date.now();
-  const rows = ((await env.VDB.prepare(`${CARD_SQL} WHERE v.last_at >= ?1 ORDER BY v.last_at DESC LIMIT ?3`)
-    .bind(now - LIST_DAYS * 86_400_000, now - 7 * 86_400_000, LIST_CAP).all()).results) || [];
-  return json({ ok: true, now, tz: TZ, active_ms: ACTIVE_MS, visitors: rows.map((r) => visitorCard(r, now)) });
+  /* Two reads, so a run of tests can never push a customer off the capped list. */
+  const list = async (not) => (((await env.VDB.prepare(
+    `${CARD_SQL} WHERE v.last_at >= ?1 AND ${not} EXISTS (${DIAG_ROW} v.id) ORDER BY v.last_at DESC LIMIT ?3`
+  ).bind(now - LIST_DAYS * 86_400_000, now - 7 * 86_400_000, LIST_CAP).all()).results) || []).map((r) => visitorCard(r, now));
+  return json({ ok: true, now, tz: TZ, active_ms: ACTIVE_MS, visitors: await list('NOT'), diagnostics: await list('') });
+}
+
+/**
+ * Move a visitor between customers and diagnostic traffic. By `id` from the
+ * dashboard, or by `browser`: the token of the browser the owner has just
+ * signed in with. Nothing in the journey is changed either way.
+ */
+async function handleClassify(request, env) {
+  if (!env.VDB) return json({ ok: false, code: 'journeys_not_set_up' });
+  let body;
+  try { body = await request.json(); } catch (_) { return json({ ok: false, error: 'bad json' }, 400); }
+  if (!body || typeof body.diagnostic !== 'boolean') return json({ ok: false, error: 'bad request' }, 400);
+  const own = typeof body.browser === 'string';
+  const vid = own ? await visitorIdFor(body.browser, env) : String(body.id || '');
+  if (!/^[0-9a-f]{32}$/.test(vid || '')
+      || !(await env.VDB.prepare('SELECT id FROM visitor WHERE id = ?1').bind(vid).first())) {
+    return json({ ok: false, error: 'not found' }, 404);
+  }
+  if (body.diagnostic) await markDiagnostic(env, vid, own ? 'owner' : 'marked');
+  else await env.VDB.prepare('DELETE FROM visitor_meta WHERE k = ?1').bind(`diag:${vid}`).run();
+  return json({ ok: true, id: vid, diagnostic: await isDiagnostic(env, vid) });
 }
 
 /* The journey rows of one visit, in the order they happened. A reload — the
@@ -1189,7 +1257,12 @@ async function handleHit(request, env) {
   let refHost = '';
   try { refHost = body.ref ? new URL(String(body.ref)).hostname.slice(0, 100) : ''; } catch (_) {}
 
-  const bot = botReason(request, body);
+  /* An assistant's own app is diagnostic traffic: recorded as a journey, apart
+     from customers. With no journey to hold it (no database, or no token) it is
+     filtered here instead, so it is never counted as a person. */
+  const assistant = isAssistantApp(request);
+  const kept = assistant && env.VDB && token;
+  const bot = kept ? '' : assistant ? 'diagnostic' : botReason(request, body);
   const visit = {
     t: Date.now(),
     path,
@@ -1241,6 +1314,7 @@ async function handleHit(request, env) {
   if (journey === 'pending') {
     try {
       const vid = await visitorIdFor(token, env);
+      if (assistant) await markDiagnostic(env, vid, 'assistant');
       const jr = await journeyPage(env, { vid, body, path, refHost, cf, now: visit.t });
       if (jr) return json({ ok: true, journey: 'recorded', notified: Boolean(jr.alerted) });
       journey = 'skipped';
@@ -1250,6 +1324,7 @@ async function handleHit(request, env) {
     }
   }
 
+  if (assistant) return json({ ok: true, notified: false, journey });
   const hot = HIGH_INTENT.some((re) => re.test(path));
   const seenKey = `seen:${vkey}`;
   const seen = await env.HITS.get(seenKey);
@@ -1356,13 +1431,23 @@ async function handleRecent(env) {
   if (env.VDB) {
     try {
       const db = env.VDB;
-      const online = await db.prepare('SELECT COUNT(DISTINCT visitor_id) AS n FROM visitor_session WHERE last_at >= ?1')
+      const online = await db.prepare(`SELECT COUNT(DISTINCT visitor_id) AS n FROM visitor_session WHERE last_at >= ?1 AND NOT EXISTS (${DIAG_ROW} visitor_id)`)
         .bind(now - ACTIVE_MS).first('n');
-      const today = await db.prepare('SELECT COUNT(*) AS n FROM visitor_session WHERE started_at >= ?1')
+      const today = await db.prepare(`SELECT COUNT(*) AS n FROM visitor_session WHERE started_at >= ?1 AND NOT EXISTS (${DIAG_ROW} visitor_id)`)
         .bind(dayStart).first('n');
       const alerts = ((await db.prepare(
         'SELECT id, at, kind, title, body, visitor_id FROM visitor_alert WHERE at >= ?1 ORDER BY id DESC LIMIT 5'
       ).bind(now - 10 * 60_000).all()).results) || [];
+      /* The 30-day counter goes on counting everybody, so marking or unmarking
+         a visitor rewrites no history. What diagnostic visitors added to it —
+         one for each day each of them came — is taken off here, on read. */
+      const from = Date.parse(`${win[win.length - 1]}T12:00:00Z`) - 86_400_000;
+      const tests = ((await db.prepare(
+        `SELECT visitor_id, at / 86400000 AS day, MIN(at) AS came FROM visitor_event
+          WHERE kind = 'page' AND at >= ?1 AND EXISTS (${DIAG_ROW} visitor_id) GROUP BY visitor_id, at / 86400000`
+      ).bind(from).all()).results || []).filter((r) => win.includes(localDayStr(Number(r.came)))).length;
+      out.diagnostics30 = tests;
+      out.visits30 = Math.max(0, out.visits30 - tests);
       Object.assign(out, { journeys: 'ready', online: Number(online) || 0, visitsToday: Number(today) || 0, alerts });
     } catch (err) {
       console.error('journey summary failed', err && err.stack);
@@ -1382,7 +1467,7 @@ async function journeyHealth(env) {
 
 /* ----------------------------------------------------------------- entry */
 
-const AUTH_ROUTES = new Set(['/subscribe', '/unsubscribe', '/recent', '/visitors', '/visitor']);
+const AUTH_ROUTES = new Set(['/subscribe', '/unsubscribe', '/recent', '/visitors', '/visitor', '/classify']);
 
 export default {
   async fetch(request, env) {
@@ -1416,6 +1501,8 @@ export default {
           res = await handleVisitors(env);
         } else if (url.pathname === '/visitor' && request.method === 'GET') {
           res = await handleVisitor(env, url);
+        } else if (request.method === 'POST' && url.pathname === '/classify') {
+          res = await handleClassify(request, env);
         } else if (request.method === 'POST' && url.pathname === '/subscribe') {
           res = await handleSubscribe(request, env);
         } else if (request.method === 'POST' && url.pathname === '/unsubscribe') {

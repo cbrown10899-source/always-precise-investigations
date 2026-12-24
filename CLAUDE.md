@@ -7776,3 +7776,18 @@ journeys began, so the one-time change of every salted key cost a handful of
 visitors rather than a history. **A `|| 'default'` on a secret is a missing
 secret that will never announce itself** — when a setup can list the bindings,
 read the list.
+
+### Diagnostic traffic is kept apart, never deleted
+
+Owner, 2026-12-23. An assistant's own app (the browser names itself `Claude/`,
+`ChatGPT/` or `Codex/`, or carries ChatGPT agent's signature header) and any
+visitor the owner marks are DIAGNOSTIC: the whole journey is kept and listed under
+**Tests**, no alert is raised, and no customer figure includes it. **Never a city, an
+address, a network, a provider or an ordinary browser**, and never the referrer: a
+person arriving from chatgpt.com in Chrome is a customer (all tested).
+
+The mark is a `visitor_meta` row, `diag:<visitor id>`, so there was no schema change.
+`POST /classify` sets and removes it; signing in to the dashboard marks that
+browser's own earlier visits. **The KV day counter still counts everybody** and the
+diagnostic share is subtracted on read, which is what makes unmarking exact.
+`beacon.js` and every public page are untouched.

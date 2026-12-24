@@ -1129,6 +1129,85 @@ let VISITOR_A = null;
   ok('/t with a broken database answers ok and changes nothing', tr.ok === true);
 }
 
+// --- diagnostic traffic (owner, 2026-12-23): apart from customers, never deleted
+{
+  const CLAUDE_APP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Claude/19.56994.1 Chrome/156.0.8078.159 Safari/537.36 MSIX';
+  const GPT_APP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) ChatGPT/1.2026.300 Chrome/150.0.0.0 Safari/537.36';
+  const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36';
+  const ASHBURN = { city: 'Ashburn', region: 'Virginia', country: 'US', asn: 14618 };
+  const read = async (env) => ({
+    recent: await (await call(authed('/recent'), env)).json(),
+    list: await (await call(authed('/visitors'), env)).json(),
+  });
+  const classify = async (env, body, o = {}) => call(authed('/classify', { method: 'POST', body, ...o }), env);
+
+  clockAt('2026-12-23T18:00:00Z');
+  const env = journeyEnv();
+  await subscribed(env);
+  pushCalls = [];
+  const [C, G, N, A] = [tok('claudeapp'), tok('gptapp'), tok('customer'), tok('ashburn')];
+  const r1 = await (await page(env, C, 'pvDiag0001', '/', { ua: CLAUDE_APP })).json();
+  await page(env, G, 'pvDiag0002', '/intake/', { ua: GPT_APP, d: { door: 'private' } });
+  ok('DIAG: the Claude and ChatGPT apps raise no alert, even on the intake', pushCalls.length === 0 && one(env, 'SELECT COUNT(*) AS n FROM visitor_alert').n === 0);
+  ok('DIAG: their journeys are recorded, not dropped', r1.journey === 'recorded' && one(env, "SELECT COUNT(*) AS n FROM visitor_event WHERE kind = 'page'").n === 2, JSON.stringify(r1));
+  let v = await read(env);
+  ok('DIAG: they are in no customer figure', v.recent.online === 0 && v.recent.visitsToday === 0 && v.recent.visits30 === 0 && v.list.visitors.length === 0, JSON.stringify([v.recent.online, v.recent.visitsToday, v.recent.visits30]));
+  ok('DIAG: they are listed apart, saying why', v.list.diagnostics.length === 2 && v.list.diagnostics.every((d) => d.diagnostic === 'AI assistant app') && v.recent.diagnostics30 === 2);
+
+  await page(env, N, 'pvDiag0003', '/', { ref: 'https://www.google.com/', ua: CHROME, cf: { city: 'Roanoke', region: 'Virginia', country: 'US' } });
+  await page(env, A, 'pvDiag0004', '/', { ref: 'https://www.google.com/', ua: HUMAN_UA, cf: ASHBURN });
+  await page(env, tok('fromgpt'), 'pvDiag0005', '/', { ref: 'https://chatgpt.com/', ua: CHROME });
+  v = await read(env);
+  ok('DIAG: Google referrals count, Ashburn and its network included', v.list.visitors.filter((x) => x.source === 'Google').length === 2 && v.list.visitors.some((x) => /Ashburn/.test(x.place)), JSON.stringify(v.list.visitors.map((x) => [x.place, x.source])));
+  ok('DIAG: a person who ARRIVES from chatgpt.com in an ordinary browser is a customer', v.list.visitors.some((x) => /chatgpt\.com/.test(x.source)));
+  ok('DIAG: and every one of them is counted and alerted', v.recent.visitsToday === 3 && v.recent.visits30 === 3 && v.recent.online === 3 && pushCalls.length === 3, JSON.stringify([v.recent.visitsToday, v.recent.visits30, pushCalls.length]));
+
+  // The owner marks one, and puts it back.
+  const id = await visitorOf(A, env);
+  const before = JSON.stringify([rows(env, 'SELECT * FROM visitor'), rows(env, 'SELECT * FROM visitor_session'), rows(env, 'SELECT * FROM visitor_event')]);
+  const counter = await env.HITS.get('days');
+  ok('DIAG: marking needs the passcode', (await classify(env, { id, diagnostic: true }, { token: 'wrong', ip: '203.0.113.77' })).status === 401);
+  ok('DIAG: the owner can mark a visitor', (await (await classify(env, { id, diagnostic: true })).json()).diagnostic === true);
+  v = await read(env);
+  ok('DIAG: it leaves every customer figure at once', v.recent.visits30 === 2 && v.recent.visitsToday === 2 && v.recent.online === 2 && !v.list.visitors.some((x) => x.id === id));
+  ok('DIAG: and nothing was deleted or rewritten', before === JSON.stringify([rows(env, 'SELECT * FROM visitor'), rows(env, 'SELECT * FROM visitor_session'), rows(env, 'SELECT * FROM visitor_event')]) && counter === await env.HITS.get('days'));
+  const det = await (await call(authed('/visitor?id=' + id), env)).json();
+  ok('DIAG: its journey still opens, labelled', det.ok && det.visitor.diagnostic === 'Marked as a test by you' && det.journey.length === 1);
+  pushCalls = [];
+  tick(40 * 60_000);
+  await page(env, A, 'pvDiag0006', '/intake/', { ua: HUMAN_UA });
+  await track(env, A, [act('pvDiag0006', 'call'), { k: 'a', p: 'pvDiag0006', a: 'intake_started', t: Date.now() }]);
+  ok('DIAG: a marked visitor stays silent on later visits and presses', pushCalls.length === 0);
+  await classify(env, { id, diagnostic: false });
+  v = await read(env);
+  ok('DIAG: putting it back restores it exactly', v.recent.visits30 === 3 && v.list.visitors.some((x) => x.id === id && x.diagnostic === null));
+
+  // Signing in marks that browser's own earlier visits, and only those.
+  const own = await (await classify(env, { browser: N, diagnostic: true })).json();
+  v = await read(env);
+  ok("DIAG: signing in moves that browser's own history, and no other", own.id === await visitorOf(N, env) && v.list.diagnostics.some((x) => x.diagnostic === 'Your own browser') && v.list.visitors.length === 2, JSON.stringify(v.list.visitors.length));
+  ok('DIAG: an unknown visitor or a bad request changes nothing', (await classify(env, { id: 'f'.repeat(32), diagnostic: true })).status === 404 && (await classify(env, { id })).status === 400);
+
+  // Marks outlast the daily sweep and go only with their visitor.
+  tick(86_400_000);
+  await page(env, tok('nextday'), 'pvDiag0007', '/', { ua: CHROME });
+  ok('DIAG: the daily sweep keeps the marks', one(env, "SELECT COUNT(*) AS n FROM visitor_meta WHERE k LIKE 'diag:%'").n === 3);
+  tick(95 * 86_400_000);
+  await page(env, tok('later'), 'pvDiag0008', '/', { ua: CHROME });
+  ok('DIAG: and drops them only when retention removes the visitor', one(env, "SELECT COUNT(*) AS n FROM visitor_meta WHERE k LIKE 'diag:%'").n === 0);
+
+  // With no journeys database the apps are filtered, and people still count.
+  const bare = makeEnv();
+  const b1 = await (await call(hit({}, { ua: CLAUDE_APP }), bare)).json();
+  await call(hit({ ref: 'https://www.google.com/' }, { ua: CHROME }), bare);
+  const br = await (await call(authed('/recent'), bare)).json();
+  ok('DIAG: without the database the apps are filtered and customers still count', b1.filtered === 'diagnostic' && br.visits30 === 1 && br.visits.length === 1, JSON.stringify([b1, br.visits30]));
+  const code = fs.readFileSync(new URL('./worker.js', import.meta.url), 'utf8');
+  const rule = code.slice(code.indexOf('const DIAG_UA'), code.indexOf('async function markDiagnostic'));
+  ok('DIAG: the rule reads no city, address, network or country', rule.length > 100 && !/request\.cf|connecting-ip|asn|city|country|referer/i.test(rule));
+  CLOCK = null;
+}
+
 /* The beacon and the intake hooks, read as source: the promises in their own
    comments, held as structure. */
 {

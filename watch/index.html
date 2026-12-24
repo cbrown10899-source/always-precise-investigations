@@ -454,6 +454,7 @@ header,.ledger,#notify{text-shadow:0 1px 2px #07111b66}
           <button type="button" data-filter="all" aria-pressed="true">All visits</button>
           <button type="button" data-filter="returning" aria-pressed="false">Returning</button>
           <button type="button" data-filter="high" aria-pressed="false">High intent</button>
+          <button type="button" data-filter="diag" aria-pressed="false">Tests</button>
         </div>
         <div id="state" role="status" aria-live="polite"></div>
         <div class="list" id="list"></div>
@@ -557,6 +558,7 @@ const ST = {
   summary: null,            // last /recent
   journeys: '',             // 'ready' | 'not_set_up' | 'error' | ''
   visitors: null,           // last /visitors list, null = not loaded
+  diagnostics: [],          // tests, kept apart from customers and never counted
   listError: false,
   open: null,               // visitor id whose journey is shown
   detail: null,             // last /visitor answer for ST.open
@@ -584,7 +586,7 @@ function ipBadge(v) {
 }
 
 function badgesHtml(v) {
-  let h = '';
+  let h = v.diagnostic ? '<span class="badge browsing">Test · ' + esc(v.diagnostic) + '</span>' : '';
   if (v.live) h += '<span class="badge live">Live now</span>';
   h += '<span class="badge ' + esc(v.tier) + '">' + esc(BADGE[v.tier] || v.tier_label) + '</span>';
   if (v.returning) h += '<span class="badge ret">Returning</span>';
@@ -689,9 +691,12 @@ function renderList() {
   }
   if (!ST.visitors) { state.textContent = 'Loading visitors…'; list.innerHTML = ''; return; }
   state.textContent = '';
-  const visible = ST.visitors.filter(matchesFilter);
+  const tests = registerFilter === 'diag';
+  const visible = tests ? ST.diagnostics : ST.visitors.filter(matchesFilter);
+  if (tests) state.textContent = 'Your own browsers, AI assistant apps and visits you marked as tests. Kept, but not counted as customers and never alerted.';
   list.innerHTML = visible.length
     ? visible.map(cardHtml).join('')
+    : tests ? '<div class="empty">No test visits in the last 30 days.</div>'
     : ST.visitors.length ? '<div class="empty">No visits match this filter.</div>'
     : '<div class="empty">No visitors in the last 30 days.</div>';
 }
@@ -745,6 +750,11 @@ function detailHtml(d) {
     + '<div class="badges">' + badgesHtml(v) + '</div>'
     + (v.live ? '<div class="live-line">● On the site now &middot; ' + esc(v.current_label) + ' (' + esc(v.path) + ')</div>' : '')
     + '</div>'
+    + '<div class="card device"><div>' + (v.diagnostic
+      ? 'This is a test visit (' + esc(v.diagnostic) + '). It is not in the customer figures.'
+      : 'Was this you, or someone testing the site?') + '</div>'
+    + '<button type="button" class="btn" data-act="classify" data-to="' + (v.diagnostic ? 'customer' : 'test') + '">'
+    + (v.diagnostic ? 'Count as a customer' : 'Move to Tests') + '</button><div role="status" id="classifyMsg"></div></div>'
     + '<div class="card d-score"><div><h2>Interest Score <button class="info" type="button" data-act="rules" aria-expanded="' + ST.rulesOpen + '" aria-controls="rules" aria-label="How the score is counted">' + ico('info') + '</button></h2>'
     + '</div><div class="score-body"><div class="score-n t-' + esc(v.tier) + '" aria-label="Interest score ' + v.score + ' of 100">' + v.score + '</div>'
     + '<ul class="reasons">' + reasonsHtml(v) + '</ul></div>'
@@ -813,6 +823,19 @@ function openVisitor(id, push) {
   if (!wide()) window.scrollTo(0, 0);
   loadDetail(id, true);
 }
+/* Moves the open visitor between customers and tests. Nothing is deleted, and
+   the same button puts it back. */
+async function classify(to) {
+  const id = ST.open;
+  if (!id) return;
+  try {
+    const r = await api('/classify', { method: 'POST', body: JSON.stringify({ id, diagnostic: to === 'test' }) });
+    if (!r.ok) throw new Error(String(r.status));
+    await load();
+  } catch (e) {
+    if (ST.open === id && $('classifyMsg')) $('classifyMsg').textContent = 'That could not be saved. Nothing was changed. Try again.';
+  }
+}
 function closeVisitor() {
   ST.open = null; ST.detail = null;
   document.body.classList.remove('detail-open');
@@ -838,7 +861,7 @@ async function load() {
     try {
       const r = await api('/visitors');
       const d = await r.json();
-      if (r.ok && d.ok) { ST.visitors = d.visitors; ST.listError = false; }
+      if (r.ok && d.ok) { ST.visitors = d.visitors; ST.diagnostics = d.diagnostics || []; ST.listError = false; }
       else ST.listError = true;
     } catch (e) { ST.listError = true; }
   }
@@ -859,6 +882,11 @@ function unlockUI() {
   $('app').style.display = 'block';
   $('signout').style.display = 'inline-block';
   renderDevice(markThisDevice());
+  // This browser is the owner's, so any visits it made before now were tests.
+  try {
+    const own = localStorage.getItem('apiv-id');
+    if (own) api('/classify', { method: 'POST', body: JSON.stringify({ browser: own, diagnostic: true }) }).catch(() => {});
+  } catch (_) {}
   const want = new URLSearchParams(window.location.search).get('v');
   if (want && /^[0-9a-f]{32}$/.test(want)) openVisitor(want, false);
   load();
@@ -931,6 +959,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'retry') load();
+  if (b.dataset.act === 'classify') { b.disabled = true; classify(b.dataset.to).finally(() => { b.disabled = false; }); }
   if (b.dataset.act === 'retry-detail' && ST.open) { ST.detailError = false; renderDetail(false); loadDetail(ST.open, false); }
   if (b.dataset.act === 'rules') {
     ST.rulesOpen = !ST.rulesOpen;

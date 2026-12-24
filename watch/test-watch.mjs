@@ -574,6 +574,50 @@ await run('This browser: the owner\'s own visits are not leads', async () => {
   await ctx.close();
 });
 
+await run('Tests are kept apart from customers, and can be put back', async () => {
+  const env = makeEnv();
+  const seeded = await seed(env);
+  const { ctx, page, errors } = await dashboard({ width: 390, height: 844, env });
+  const count = () => page.locator('a.vcard').count();
+  const v30 = Number(await page.locator('#v30').innerText());
+  await page.locator(`a.vcard[data-v="${seeded.B}"]`).click();
+  await seen(page, '.d-loc');
+  await page.locator('[data-act="classify"]').click();
+  ok('the visitor\'s screen says it is a test', await seen(page, '[data-act="classify"][data-to="customer"]') && /not in the customer figures/.test(await page.locator('#detail').innerText()));
+  await page.locator('#back').click(); await settle(page);
+  ok('it leaves the customer list and the 30-day figure', await count() === 3 && Number(await page.locator('#v30').innerText()) === v30 - 1, String(await count()));
+  await page.locator('[data-filter="diag"]').click();
+  ok('Tests lists it, and says it is kept but not counted', await count() === 1 && /Kept, but not counted/.test(await page.locator('#state').innerText()));
+  await shot(page, 'tests-390');
+  ok('no sideways scroll with four filters at 390', await overflow(page) <= 0);
+  await page.setViewportSize({ width: 320, height: 640 });
+  ok('nor at 320, and each filter keeps 44px', await overflow(page) <= 0 && await page.locator('#filters button').evaluateAll((b) => b.every((x) => x.getBoundingClientRect().height >= 44)));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('a.vcard').first().click(); await seen(page, '.d-loc');
+  await page.locator('[data-act="classify"]').click();
+  await seen(page, '[data-act="classify"][data-to="test"]');
+  await page.locator('#back').click(); await settle(page);
+  await page.locator('[data-filter="all"]').click();
+  ok('Count as a customer puts it back', await count() === 4 && Number(await page.locator('#v30').innerText()) === v30);
+  ok('no script errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+});
+
+await run('Signing in moves this browser\'s own earlier visits to Tests', async () => {
+  const env = makeEnv(); const log = [];
+  const ctx = await person({ width: 390, height: 844 });
+  await wire(ctx, env, log);
+  const page = await ctx.newPage();
+  await page.goto(ORIGIN + '/'); await humanOn(page); await settle(page);
+  await page.goto(ORIGIN + '/watch/');
+  await page.locator('#pw').fill(PASS); await page.locator('#unlock').click();
+  await settle(page, 700);
+  await page.locator('#refresh').click(); await settle(page);
+  ok('the visit made before signing in is a test, not a lead', await page.locator('a.vcard').count() === 0 && rowsOf(env, "SELECT v FROM visitor_meta WHERE k LIKE 'diag:%'").map((r) => r.v).join() === 'owner');
+  ok('and its record is still there', rowsOf(env, "SELECT COUNT(*) AS n FROM visitor_event WHERE kind = 'page'")[0].n === 1);
+  await ctx.close();
+});
+
 await run('Owner link and already-open tabs', async () => {
   const ctx = await person({ width: 390, height: 844 });
   const log = [];
