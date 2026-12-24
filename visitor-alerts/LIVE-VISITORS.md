@@ -320,3 +320,11 @@ is one change of every salted key at deploy: today's 30-day dedupe starts over
 handful of visitors recorded in the first hour of journeys appear again as new
 visitors if they return. Doing it on the day journeys began is why that cost is
 a handful rather than a history.
+
+## Diagnostic traffic (2026-12-23)
+
+`GET /visitors` answers `visitors` (customers) and `diagnostics` (tests).
+`GET /recent` answers `visits30` without tests and `diagnostics30` beside it.
+`POST /classify` takes `{id, diagnostic}` or `{browser, diagnostic}`. The rule and
+its reasons are in the repository's `CLAUDE.md`. Nine mutations of the rule each
+fail the Worker suite.
