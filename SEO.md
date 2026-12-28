@@ -712,3 +712,26 @@ read this as a site regression without new evidence. What was measured:
   Profile links to. Only the profile's own report can explain those.
 - Titles, H1s, canonicals and internal links are unchanged since Nov 16, apart
   from "in Lynchburg" added to the Infidelity H1 on Dec 7.
+
+## 16. Keyword families and the one page that owns each (2026-12-28)
+
+Search Console, all history (Jul 25 on): 153 clicks, 4.26K impressions. Position
+is the average over that whole period, not today's rank.
+
+| Family | Owner page | Measured | Decision |
+| --- | --- | --- | --- |
+| Near me, local, private detective, hire, Lynchburg | Homepage | 16 of 17 "near me" clicks and all 17 "lynchburg" clicks; position 4 to 6 | Protected, not edited |
+| Infidelity, adultery, cheating spouse, catch, marital | `/infidelity-investigations/` | City pages drew the question searches at 40 to 90; this page drew none | Two questions answered |
+| Cohabitation, alimony | `/infidelity-investigations/#cohabitation` | No impressions yet; autocomplete shows both | "(alimony)" added to one H3 |
+| Custody investigator, surveillance | `/child-custody-investigations/` | 65 impressions at 47, 0 clicks | Two questions answered |
+| Insurance fraud, workers' comp | `/insurance-investigations/` | 17 impressions at 54, 0 clicks | One question answered |
+| Attorneys | `/legal-investigations/` | 99 impressions at 61 for the vague "legal investigations" | Title and H1 already fit; not edited |
+| Surveillance, background | Service-area hub and city cards | 33 impressions at 65; background 18 at about 3 | No dedicated page; owner decision |
+| Forest, Rustburg, Madison Heights, Amherst, Appomattox, Altavista, Evington | Lynchburg page | Almost no town searches recorded | Already named; not edited |
+| Bedford, Goode, Moneta, Smith Mountain Lake | Bedford page | 5 impressions for the exact Bedford query | Not edited |
+
+Searches naming Fredericksburg, Fairfax or Northern Virginia are outside the
+service area. Do not chase them.
+
+Titles, H1s, canonicals and redirects did not change. Read the three edited
+pages again at 28 days (2027-01-25), not before.
