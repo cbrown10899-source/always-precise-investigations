@@ -624,8 +624,13 @@
     if (manualPause) video.pause();
     else play();
   });
+  // The reel is on a phone's first screen, so wait for the page itself to load
+  // before its download starts. The Play button works at any time.
+  let loaded = document.readyState === 'complete';
+  if (!loaded) window.addEventListener('load', () => { loaded = true; update(); }, { once: true });
   function update() {
     if (!visible || document.hidden) video.pause();
+    else if (!loaded) return;
     else if (!manualPause && !motion.matches && !navigator.connection?.saveData) play();
   }
   if ('IntersectionObserver' in window) {

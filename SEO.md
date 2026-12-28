@@ -694,3 +694,21 @@ retainer; the Live Visitors page says neither.
 Bedford average position and CTR at 28 days; Infidelity (indexed 2026-12-09 —
 no URL change, no repeated indexing requests); the Lynchburg query on the
 homepage, which held 1–3 and is protected.
+
+## 15. The December 2026 decline (audit of 2026-12-28)
+
+Search Console, Dec 6–15 against Dec 16–25: landing-page clicks 17 to 3. Do not
+read this as a site regression without new evidence. What was measured:
+
+- Google's December core update ran Dec 2–18. The Lynchburg page moved from
+  about 18 to 64 for "cheating spouse investigations virginia" by Dec 14, and
+  Bedford left page one or two for it after Dec 15, both before the Dec 16
+  firewall rules and the Dec 17 copy.
+- That one query is 20 of the 29 impressions Bedford lost and 12 of the 16
+  Roanoke lost. The Infidelity page rose for it (36 to 19) over the same days.
+- The same Dec 11 wording went to all six city pages; Danville then rose while
+  Bedford fell, so that edit is not shown to be the cause. It is not excluded.
+- 9 of the 14 lost clicks are the `http://` homepage, the address the Business
+  Profile links to. Only the profile's own report can explain those.
+- Titles, H1s, canonicals and internal links are unchanged since Nov 16, apart
+  from "in Lynchburg" added to the Infidelity H1 on Dec 7.

@@ -876,12 +876,13 @@ def main():
     # Dec 12: callback link on Home, service-specific mobile intake on both
     # private service pages, and legal references on Infidelity.
     private_revision = max(CONTENT_REVISED, "2026-12-12")
+    # Dec 17: Home gained the video reel; both service pages gained new sections.
     service_revision = max(private_revision, "2026-12-17")
     # Dec 11: the six city pages and Insurance dropped wording that
     # promised outcomes or admissibility ("holds up", "meeting the standard
     # Virginia courts expect", "No." to "will they know?"). Only those move.
     claims_revision = max(CONTENT_REVISED, "2026-12-11")
-    urls = [(f"{DOMAIN}/", "1.0", "monthly", private_revision),
+    urls = [(f"{DOMAIN}/", "1.0", "monthly", service_revision),
             (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", service_revision),
             (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", service_revision),
             (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", claims_revision),
