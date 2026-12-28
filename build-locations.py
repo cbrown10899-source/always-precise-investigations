@@ -379,11 +379,6 @@ def page(p):
     area_line = f"{place} and {county}" if county not in ("Central Virginia", "Southside Virginia") else place
 
     faqs = [
-        (f"How much does a private investigator cost in {place}?",
-         "Cost depends on the type of case and the hours involved. Surveillance is quoted by the hour, "
-         "background research is usually a flat fee, and we quote every case before any work begins — "
-         f"with no mileage or travel charge anywhere in our service area, which takes in {covers}. "
-         "Call for a free, confidential quote."),
         (f"Can you prove adultery for a divorce case in {place}?",
          "Virginia treats adultery as a fault ground for divorce, and courts apply a high evidentiary "
          "standard — a spouse's own suspicion or testimony is generally not enough on its own, so "
@@ -414,16 +409,19 @@ def page(p):
     inquiry_question = None
     if slug == "bedford-va":
         inquiry_question = "How do I ask about a relationship investigation in Bedford?"
+        faqs.insert(0, ("Do you take cases in Moneta and around Smith Mountain Lake?",
+            "Yes. Both are part of our Bedford service area, including infidelity, child custody and "
+            "cohabitation cases. Tell us the location and the days that matter when you call."))
         faqs.insert(1, (inquiry_question,
             "Start with the general area, such as the town of Bedford, Moneta or Smith Mountain Lake, "
-            "and the days or times that concern you. If you suspect a cheating spouse, you can ask "
-            "about surveillance costs without sharing a full history. Tell us when and how it is safe to reply."))
+            "and the days or times that concern you. If you suspect a cheating spouse, you do not "
+            "need to share a full history to ask for help. Tell us when and how it is safe to reply."))
     elif slug == "lynchburg-va":
-        faqs.insert(1, ("Can a Lynchburg private detective help if a case crosses into Forest?",
+        faqs.insert(0, ("Can a Lynchburg private detective help if a case crosses into Forest?",
             "Yes. If a routine starts in Lynchburg and ends in Forest, give us both locations and "
             "the time between them. For an infidelity investigation, a recurring day and time can help "
             "narrow the surveillance hours we quote."))
-        faqs.insert(2, ("What should I share about a child custody exchange near Lynchburg?",
+        faqs.insert(1, ("What should I share about a child custody exchange near Lynchburg?",
             "For an exchange in Madison Heights, Amherst, Rustburg, Appomattox or Altavista, "
             "start with the meeting place, scheduled time and what you need documented. "
             "For example, an investigator can record an observed arrival time and who was present. "
@@ -432,7 +430,7 @@ def page(p):
     # excluded market, which left the page silent on the one thing a visitor
     # searching "process server <city>" came to ask. The answer is read off
     # PROCESS_MARKETS, so the visible FAQ and its FAQPage twin cannot disagree.
-    faqs.insert(4, (f"Do you serve legal papers in {place}?",
+    faqs.insert(4 if slug == "bedford-va" else 3, (f"Do you serve legal papers in {place}?",
                     PROCESS_AREA if p["process"] else PROCESS_EXCLUDED))
     faq_ld = {
         "@context": "https://schema.org", "@type": "FAQPage",
@@ -898,7 +896,7 @@ def main():
             (f"{DOMAIN}/legal-investigations/", "0.9", "monthly", CONTENT_REVISED),
             (f"{DOMAIN}/private-investigator/", "0.9", "monthly", CONTENT_REVISED)]
     urls += [(f'{DOMAIN}/private-investigator/{q["slug"]}/', "0.8", "monthly",
-              max(claims_revision, "2026-12-17") if q["slug"] in ("bedford-va", "lynchburg-va") else claims_revision)
+              faq_revision)
              for q in PLACES]
     body = "".join(
         f"  <url>\n    <loc>{u}</loc>\n    <lastmod>{m}</lastmod>\n"
