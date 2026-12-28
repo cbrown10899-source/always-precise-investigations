@@ -882,10 +882,12 @@ def main():
     # promised outcomes or admissibility ("holds up", "meeting the standard
     # Virginia courts expect", "No." to "will they know?"). Only those move.
     claims_revision = max(CONTENT_REVISED, "2026-12-11")
+    # Search questions added to three service pages (SEO.md section 16).
+    faq_revision = "2026-12-28"
     urls = [(f"{DOMAIN}/", "1.0", "monthly", service_revision),
-            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", service_revision),
-            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", service_revision),
-            (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", claims_revision),
+            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", faq_revision),
+            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", faq_revision),
+            (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", faq_revision),
             (f"{DOMAIN}/insurance-investigations/vendor-information/", "0.5", "yearly", CONTENT_REVISED),
             # Legal is hand-written like the three service pages above it, and it is
             # MEANT TO BE INDEXED (Unit 37A). It was added to sitemap.xml by hand and
