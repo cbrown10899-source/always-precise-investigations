@@ -3500,6 +3500,31 @@ section('Spam screening — the detailed intake keeps its payload, and honours a
   }
 }
 
+/* -------------------------------------------- the homepage reel and page load */
+
+section('The homepage video never competes with the page it sits on');
+for (const [w, h] of [[390, 844], [1280, 800]]) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const pg = await ctx.newPage();
+  let release; const held = new Promise(r => { release = r; });
+  let asked = 0;
+  await pg.route(/workers\.dev/, r => r.abort());
+  await pg.route('**/investigations-v1.mp4', r => { asked++; r.abort(); });
+  // Hold one ordinary image so the page has demonstrably not finished loading.
+  await pg.route('**/logo-lockup.svg*', async r => { await held; await r.continue(); });
+  await pg.goto(HOME_ROOT, { waitUntil: 'domcontentloaded' });
+  await pg.waitForTimeout(700);
+  const onScreen = await pg.evaluate(() => { const r = document.querySelector('.reel video').getBoundingClientRect();
+    return (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / r.height >= 0.35; });
+  ok(`${w}px: the reel is on the first screen, so this check can reach the defect`, onScreen);
+  ok(`${w}px: nothing of the video is requested while the page is loading`, asked === 0, String(asked));
+  release();
+  await pg.waitForLoadState('load');
+  await pg.waitForTimeout(700);
+  ok(`${w}px: once the page has loaded the visible reel starts by itself`, asked > 0, String(asked));
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 
