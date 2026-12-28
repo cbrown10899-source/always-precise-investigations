@@ -722,6 +722,26 @@ section('The manifest describes the site honestly');
        `${localPages.length} local pages; missing: ${noBodyLink.join(' | ')}`);
   }
 
+  /* --- NO PRICING TALK ON A PRIVATE-CLIENT PAGE (owner, 2026-12-28) ----------
+     Structure as well as figures: hourly billing, mileage, retainers, costs and
+     quotes. The homepage wording is the owner's separate decision, and the
+     insurance and legal pages may keep a brief billing statement. The free
+     consultation ("costs nothing") is not pricing. */
+  {
+    const talk = /\b(by the hour|hourly|mileage|retainers?|flat[- ]fee|how much|quot(e|ed)\b|surveillance costs?|priceRange|travel (fees?|charge))/i;
+    const bad = [];
+    const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+      e.isDirectory() ? walk(path.join(dir, e.name)) : e.name === 'index.html' ? [path.join(dir, e.name)] : []);
+    const pages = ['infidelity-investigations', 'child-custody-investigations', 'private-investigator']
+      .flatMap(d => walk(path.join(site, d)));
+    for (const f of pages) {
+      const m = fs.readFileSync(f, 'utf8').match(talk);
+      if (m) bad.push(`${path.relative(site, f)}: "${m[0]}"`);
+    }
+    ok('no private-client page discusses pricing, in its copy or its structured data', pages.length === 9 && !bad.length,
+      bad.join('; ') || `${pages.length} pages`);
+  }
+
   /* --- FAQPage SCHEMA MATCHES THE VISIBLE FAQ, ON EVERY PAGE THAT HAS ONE ----
      The city pages already have this pinned for the ONE process-service
      question (guard 6). This is the same rule as a class, across the eleven

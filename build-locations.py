@@ -379,11 +379,6 @@ def page(p):
     area_line = f"{place} and {county}" if county not in ("Central Virginia", "Southside Virginia") else place
 
     faqs = [
-        (f"How much does a private investigator cost in {place}?",
-         "Cost depends on the type of case and the hours involved. Surveillance is quoted by the hour, "
-         "background research is usually a flat fee, and we quote every case before any work begins — "
-         f"with no mileage or travel charge anywhere in our service area, which takes in {covers}. "
-         "Call for a free, confidential quote."),
         (f"Can you prove adultery for a divorce case in {place}?",
          "Virginia treats adultery as a fault ground for divorce, and courts apply a high evidentiary "
          "standard — a spouse's own suspicion or testimony is generally not enough on its own, so "
@@ -414,16 +409,19 @@ def page(p):
     inquiry_question = None
     if slug == "bedford-va":
         inquiry_question = "How do I ask about a relationship investigation in Bedford?"
+        faqs.insert(0, ("Do you take cases in Moneta and around Smith Mountain Lake?",
+            "Yes. Both are part of our Bedford service area, including infidelity, child custody and "
+            "cohabitation cases. Tell us the location and the days that matter when you call."))
         faqs.insert(1, (inquiry_question,
             "Start with the general area, such as the town of Bedford, Moneta or Smith Mountain Lake, "
-            "and the days or times that concern you. If you suspect a cheating spouse, you can ask "
-            "about surveillance costs without sharing a full history. Tell us when and how it is safe to reply."))
+            "and the days or times that concern you. If you suspect a cheating spouse, you do not "
+            "need to share a full history to ask for help. Tell us when and how it is safe to reply."))
     elif slug == "lynchburg-va":
-        faqs.insert(1, ("Can a Lynchburg private detective help if a case crosses into Forest?",
+        faqs.insert(0, ("Can a Lynchburg private detective help if a case crosses into Forest?",
             "Yes. If a routine starts in Lynchburg and ends in Forest, give us both locations and "
             "the time between them. For an infidelity investigation, a recurring day and time can help "
-            "narrow the surveillance hours we quote."))
-        faqs.insert(2, ("What should I share about a child custody exchange near Lynchburg?",
+            "narrow down when to watch."))
+        faqs.insert(1, ("What should I share about a child custody exchange near Lynchburg?",
             "For an exchange in Madison Heights, Amherst, Rustburg, Appomattox or Altavista, "
             "start with the meeting place, scheduled time and what you need documented. "
             "For example, an investigator can record an observed arrival time and who was present. "
@@ -432,7 +430,7 @@ def page(p):
     # excluded market, which left the page silent on the one thing a visitor
     # searching "process server <city>" came to ask. The answer is read off
     # PROCESS_MARKETS, so the visible FAQ and its FAQPage twin cannot disagree.
-    faqs.insert(4, (f"Do you serve legal papers in {place}?",
+    faqs.insert(4 if slug == "bedford-va" else 3, (f"Do you serve legal papers in {place}?",
                     PROCESS_AREA if p["process"] else PROCESS_EXCLUDED))
     faq_ld = {
         "@context": "https://schema.org", "@type": "FAQPage",
@@ -469,7 +467,7 @@ def page(p):
         "telephone": PHONE_LINK, "email": EMAIL, "url": url,
         "areaServed": [{"@type": "Place", "name": f"{c}, Virginia"} for c in communities],
         "address": ADDRESS, "geo": GEO, "openingHoursSpecification": HOURS,
-        "foundingDate": "2014", "priceRange": "$$",
+        "foundingDate": "2014",
         "identifier": {"@type": "PropertyValue", "name": "Virginia DCJS license", "value": "11-9159"},
         "hasOfferCatalog": {
             "@type": "OfferCatalog", "name": f"Investigation services in {place}, Virginia",
@@ -508,7 +506,7 @@ def page(p):
                      f'timelines, and photographs. <a href="{DOMAIN}/infidelity-investigations/">'
                      f'How we document infidelity in {esc(place)} &rarr;</a>'),
         "adultery": ("Adultery evidence for divorce", "Dated, time-stamped documentation your attorney can weigh as independent corroboration. How it is used in court is their call."),
-        "surv": ("Surveillance", "Covert, documented, and quoted by the hour — no hidden mileage or travel fees in our service area."),
+        "surv": ("Surveillance", "Covert observation by licensed investigators, documented with time-stamped video and a written report."),
         # THE ONE CONTEXTUAL LINK TO THE CUSTODY PAGE, and it is here for the
         # reason the infidelity link above is: every city page carries a custody
         # card, and its ONLY link to /child-custody-investigations/ was in the
@@ -539,7 +537,7 @@ def page(p):
     if slug == "bedford-va":
         note_html += ('  <p>We also take cases in Goode. If a former partner may be sharing a home in '
                       'Bedford County, see <a href="/infidelity-investigations/#cohabitation">'
-                      'what a cohabitation investigation can document</a> before you request a quote.</p>\n')
+                      'what a cohabitation investigation can document</a>.</p>\n')
     elif slug == "lynchburg-va":
         note_html += ('  <p>We take investigation cases in Evington, including custody exchanges and '
                       '<a href="/infidelity-investigations/#cohabitation">cohabitation investigations</a>. '
@@ -553,12 +551,10 @@ def page(p):
     # WHERE THIS LOCALITY SITS IN THE HIERARCHY, said in its own words. The
     # extended markets are kept for coverage and are NOT the core region; saying
     # otherwise would be the fake-familiarity claim one layer up.
-    placed = ("It sits in the Greater Lynchburg region, and there is no separate mileage or "
-              "travel charge anywhere in it."
+    placed = ("It sits in the Greater Lynchburg region."
               if p["region"] == "greater_lynchburg" else
               "It sits in the wider Central Virginia area we cover beyond the Greater Lynchburg "
-              "region, and there is no separate mileage or travel charge anywhere in our service "
-              "area.")
+              "region.")
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -621,8 +617,7 @@ def page(p):
   <h2>Insurance claim investigations in {esc(place)}</h2>
   <p>We take assignments from carriers, third-party administrators, self-insured employers and
   defense firms — surveillance, activity documentation and factual investigative reporting, worked
-  to a written authorization and invoiced against it. Nothing is charged at assignment, and rates
-  are confirmed with you before the work is accepted.
+  to a written authorization.
   <a href="{DOMAIN}/insurance-investigations/">How we work insurance claims in {esc(place)}</a> &middot;
   <a href="{DOMAIN}/intake/?assignment=insurance">Submit an insurance assignment</a></p>
 </div></section>
@@ -704,20 +699,14 @@ def hub():
     hub_faqs = [
         ("What areas of Virginia do you cover?",
          SERVICE_AREA_PARA + " Beyond that we also cover Roanoke, Farmville, Danville and "
-         "Charlottesville for investigation, insurance and legal work, with no separate mileage or "
-         "travel charge anywhere in our service area."),
-        ("Do you charge travel or mileage to reach my area?",
-         "No. Anywhere in the service area listed on this page, travel and mileage are inside the "
-         "quoted price rather than added afterwards. The same applies to tolls, parking, database "
-         "and record fees, video review and report preparation — the quoted price is the invoiced "
-         "price."),
+         "Charlottesville for investigation, insurance and legal work."),
         ("Do you serve legal papers everywhere you investigate?",
          PROCESS_AREA.replace("&mdash;", "—")),
         ("Do you work for insurance carriers and law firms as well as private clients?",
          "Yes — those are three separate intake paths, deliberately. Carriers, third-party "
          "administrators and self-insured employers submit claim assignments; law firms, attorneys "
          "and paralegals open legal matters; private clients start with a free confidential "
-         "consultation. Each is handled under its own terms and billing arrangement."),
+         "consultation. Each is handled under its own terms."),
         # OWNER COPY, 2026-09-15, verbatim. One tuple feeds the visible <h3>/<p>
         # and the FAQPage node below, so the answer a reader sees and the answer
         # in structured data cannot say different things about same-day start.
@@ -741,7 +730,7 @@ def hub():
         "telephone": PHONE_LINK, "email": EMAIL, "url": url,
         "areaServed": [{"@type": "Place", "name": f'{q["place"]}, Virginia'} for q in PLACES],
         "address": ADDRESS, "geo": GEO, "openingHoursSpecification": HOURS,
-        "foundingDate": "2014", "priceRange": "$$",
+        "foundingDate": "2014",
         "identifier": {"@type": "PropertyValue", "name": "Virginia DCJS license", "value": "11-9159"},
         "sameAs": [FACEBOOK, GBP_URL]}
     hub_faq_ld = {"@context": "https://schema.org", "@type": "FAQPage",
@@ -802,13 +791,12 @@ def hub():
   covert surveillance,
   <a href="{DOMAIN}/child-custody-investigations/">child-custody evidence</a>, background
   checks, <a href="{DOMAIN}/insurance-investigations/">workers' compensation and auto-claim investigation</a>,
-  and process serving. Surveillance is quoted
-  by the hour with no hidden mileage or travel fees anywhere in the service area below.</p>
+  and process serving.</p>
   <p>We also work two sides of the business that are not private-client matters at all:
   <a href="{DOMAIN}/insurance-investigations/">insurance claim assignments</a> for carriers,
   third-party administrators, self-insured employers and defense firms, and
   <a href="{DOMAIN}/legal-investigations/">investigative support for law firms and attorneys</a>.
-  Each has its own intake and its own billing arrangement.</p>
+  Each has its own intake.</p>
   <p>Virginia treats adultery as a fault ground for divorce and holds it to a demanding evidentiary
   standard, which is why independent documentation matters so much more here than a spouse's own
   certainty. Every report is written to be usable by your attorney.</p>
@@ -824,8 +812,8 @@ def hub():
 
 <section><div class="wrap">
   <h2>Wider Central Virginia</h2>
-  <p>We also cover these Central Virginia markets for investigation, insurance and legal work,
-  quoted with no separate travel or mileage charge. {wider_proc}</p>
+  <p>We also cover these Central Virginia markets for investigation, insurance and legal work.
+  {wider_proc}</p>
   <div class="grid">{wider_items}</div>
 </div></section>
 
@@ -896,9 +884,9 @@ def main():
             # FROZEN THE WHOLE SITE DEPLOY, exactly as on 2026-08-14. A page that is
             # not in this list is not in the sitemap after the next rebuild.
             (f"{DOMAIN}/legal-investigations/", "0.9", "monthly", CONTENT_REVISED),
-            (f"{DOMAIN}/private-investigator/", "0.9", "monthly", CONTENT_REVISED)]
+            (f"{DOMAIN}/private-investigator/", "0.9", "monthly", faq_revision)]
     urls += [(f'{DOMAIN}/private-investigator/{q["slug"]}/', "0.8", "monthly",
-              max(claims_revision, "2026-12-17") if q["slug"] in ("bedford-va", "lynchburg-va") else claims_revision)
+              faq_revision)
              for q in PLACES]
     body = "".join(
         f"  <url>\n    <loc>{u}</loc>\n    <lastmod>{m}</lastmod>\n"
