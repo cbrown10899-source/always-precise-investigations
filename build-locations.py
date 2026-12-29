@@ -516,7 +516,7 @@ def page(p):
                     "Documentation of conditions, conduct and third-party contact relevant to "
                     f'custody proceedings. <a href="{DOMAIN}/child-custody-investigations/">'
                     f'What a custody investigation documents in {esc(place)} &rarr;</a>'),
-        "bg": ("Background checks", "For employers, landlords, volunteer organizations, and personal peace of mind."),
+        "bg": ("Background checks", "Criminal and civil court records, address checks, and more for personal and legal matters, anywhere in Virginia."),
         "ins": ("Insurance claims", "Workers' comp and liability claim surveillance for insurers, employers, and defense attorneys."),
         "legal": ("Legal support", "Surveillance, locate and process support and reporting prepared for law firms and attorneys."),
         # THE PROCESS CARD CARRIES ITS OWN RADIUS. It is the one service whose

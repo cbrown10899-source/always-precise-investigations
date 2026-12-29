@@ -2679,7 +2679,7 @@ section('Child Custody reads and fits on a phone');
        Spouse / Relationship, Other, Process Serving) plus the carrier and legal
        doors. It was five until the owner's private question of 2026-10-10 added
        Spouse / Relationship and folded Surveillance into Other. */
-    ok(`at ${w} the bare door still offers all six services`, m.opts === 6, String(m.opts));
+    ok(`at ${w} the bare door still offers all seven services`, m.opts === 7, String(m.opts));
     ok(`at ${w} Child Custody appears exactly once`, m.custody === 1, String(m.custody));
     await page.close(); await ctx.close();
   }
@@ -2888,6 +2888,47 @@ section('The private question: three answers, preselected, kept, stored');
        stored && !stored.carrier && !stored.claim_number && stored.assignment !== 'legal');
     const rec = await page.locator('.record').innerText();
     ok(`${label}: the review the client signs names it`, rec.includes(label));
+    await page.close();
+  }
+}
+
+section('Background Check asks what a records check needs, and flags hiring and renting');
+{
+  for (const [purpose, flagged] of [['Personal matter', false], ['Renting or tenant screening', true]]) {
+    submitted = null; stored = null;
+    const page = await newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(BASE + '?assignment=private&service=background');
+    await set(page, 'c_name', 'Bea Checker'); await set(page, 'c_phone', '4345550133');
+    await advance(page);
+    const card = await page.locator('#opt-background').innerText();
+    ok(`${purpose}: the picker opens on Background Check, statewide, with no price`,
+       await page.evaluate(() => S.svc) === 'background' && /anywhere in Virginia/.test(card) && !/\$\s?\d/.test(card), card);
+    await advance(page);
+    ok(`${purpose}: no vehicle question, and no Social Security number is asked for`,
+       await page.locator('[data-k="s_desc"]').count() === 0 && /do not send a Social Security/.test(await page.locator('.card').innerText()));
+    await advance(page);
+    ok(`${purpose}: a name is required`, /full name of the person/.test(await page.locator('#err').innerText()));
+    await set(page, 's_name', 'Pat Searched'); await set(page, 'bg_dob', '1980');
+    await advance(page);
+    await set(page, 'o_goal', 'Any court cases.');
+    await advance(page);
+    ok(`${purpose}: the purpose is required`, /what the check is for/.test(await page.locator('#err').innerText()));
+    await page.locator('[data-k="bg_purpose"]').selectOption(purpose);
+    await advance(page);
+    ok(`${purpose}: so is whether the person knows`, /knows about the check/.test(await page.locator('#err').innerText()));
+    await page.locator('[data-k="bg_consent"]').selectOption('Not sure');
+    ok(`${purpose}: 390 does not scroll sideways`, await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1);
+    if (process.env.BG_SHOT && flagged) await page.locator('.card').screenshot({ path: process.env.BG_SHOT });
+    await advance(page);
+    await page.locator('[data-k="a_consent"]').check(); await set(page, 'a_typed', 'Bea Checker');
+    await sign(page); await advance(page); await page.waitForTimeout(500);
+    ok(`${purpose}: the portal gets the service, the birth year and the answers`, stored && stored.service === 'Background Check'
+       && stored.subject_description === 'Date of birth / age: 1980' && stored.notes.includes('Purpose: ' + purpose)
+       && stored.notes.includes('Person knows about the check: Not sure'), stored && stored.notes);
+    ok(`${purpose}: ${flagged ? 'flagged' : 'not flagged'} for review first`, stored && stored.notes.startsWith('REVIEW BEFORE ACCEPTING') === flagged);
+    ok(`${purpose}: the email relay is told nothing about the person`, !JSON.stringify(submitted || {}).includes('Pat Searched')
+       && !JSON.stringify(submitted || {}).includes('1980'));
     await page.close();
   }
 }

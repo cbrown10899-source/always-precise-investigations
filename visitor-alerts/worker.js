@@ -441,7 +441,7 @@ function botReason(request, body) {
 const SERVICE_LABEL = Object.freeze({
   custody: 'Child Custody', infidelity: 'Infidelity', surveillance: 'Surveillance',
   process: 'Process Serving', private: 'Private Investigation', insurance: 'Insurance', legal: 'Legal',
-  relationship: 'Spouse / Relationship',
+  relationship: 'Spouse / Relationship', background: 'Background Check',
 });
 /* The intake form's own service keys (FEES in intake/index.html), mapped into
    that vocabulary, and its doors (?assignment=) for an intake opened before a
@@ -450,7 +450,7 @@ const INTAKE_SERVICE = Object.freeze({
   surveillance: 'surveillance', custody: 'custody', process: 'process', claims: 'insurance', legal: 'legal',
   /* The private question's two newer answers (owner, 2026-10-10). "Other" is
      the general private choice, so it reads as Private Investigation. */
-  relationship: 'relationship', other: 'private',
+  relationship: 'relationship', other: 'private', background: 'background',
 });
 const INTAKE_DOOR = Object.freeze({ private: 'private', insurance: 'insurance', legal: 'legal' });
 /* Legal's five services (LEGAL_SVCS there), carried as detail on a legal submission. */
