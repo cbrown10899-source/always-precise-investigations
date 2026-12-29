@@ -10062,6 +10062,22 @@ function newLeadView(){
 function wizPaymentSendable(){
   return (PAYCFG || []).filter(m => m.enabled && (m.url || "").trim());
 }
+/* CARD (owner, 2026-12-29) IS DRAWN ONLY ONCE IT IS ON. Until an admin pastes
+   the firm's card link in Settings and switches it on, no send screen shows it
+   at all, so every screen is exactly what it was. */
+const cardOn = () => wizPaymentSendable().some(m => m.id === "card");
+/* The one-tap choices on the Client Intakes screens. "Both" keeps meaning Cash
+   App and Venmo; the card adds two choices of its own. */
+const payChoices = () => [["cash_app", "Cash App"], ["venmo", "Venmo"], ["both", cardOn() ? "Cash App + Venmo" : "Both"],
+  ...(cardOn() ? [["card", "Card"], ["all", "All"]] : [])];
+/* Those screens never needed the configuration before, so it is read quietly:
+   a failure leaves the choices they always had, and nothing repaints unless
+   there is a card to add. */
+async function payCfgQuiet(){
+  if(PAYCFG) return;
+  try{ const d = await api("/payment-methods"); if(!PAYCFG) PAYCFG = d.methods; }catch{ return; }
+  if(cardOn()) paint();
+}
 
 /* The wizard opens from Rate sheets and from a lead, neither of which has been
    near Settings, so the configuration is fetched on demand. Everything
@@ -10289,7 +10305,7 @@ function wizPaymentHtml(w){
         <input type="checkbox" class="wiz-pm" data-pm="${esc(m.id)}"
           ${(w.payMethods || []).includes(m.id) ? "checked" : ""}>
         <span>${esc(m.display_name || m.label)} <span class="opt">${esc(m.handle)}</span></span></label>`).join("")}
-      <p class="hint">Each is a button the client taps. Tick either or both.</p>
+      <p class="hint">Each is a button the client taps. ${usable.length > 2 ? "Tick any of them." : "Tick either or both."}</p>
     </div>` : ""}
   </div>`;
 }
@@ -10718,6 +10734,7 @@ function wizCustomHtml(w){
      is not configured with a payment link is drawn disabled and SAYS so,
      because an option the Worker would refuse must not look choosable. */
   const sendable = PAYCFG ? wizPaymentSendable().map(m => m.id) : null;
+  const payRows = cardOn() ? [...WIZ_CU_PAY, ["card", "Credit / Debit Card"]] : WIZ_CU_PAY;
   const payRow = ([id, label]) => {
     const cfg = (PAYCFG || []).find(m => m.id === id) || {};
     const ok = sendable && sendable.includes(id);
@@ -10781,7 +10798,7 @@ function wizCustomHtml(w){
       <div class="cu-terms" role="group" aria-labelledby="cu_terms_h">
         <span class="cu-h" id="cu_terms_h">Include on client rate sheet</span>
         ${WIZ_CU_TERMS.map(([id, label]) => tick(id, label) + figure(id)).join("")}
-        ${WIZ_CU_PAY.map(payRow).join("")}
+        ${payRows.map(payRow).join("")}
         <p class="hint">Only what is ticked appears on the Preview and on the sheet the client
           receives. Anything unticked is <b>left off entirely</b> &mdash; no blank line, no
           placeholder, and nothing standard put in its place.</p></div>
@@ -11266,7 +11283,7 @@ function paySendHtml(){
           <input type="checkbox" class="ps-pm" data-pm="${esc(m.id)}"
             ${(q.methods || []).includes(m.id) ? "checked" : ""}>
           <span>${esc(m.display_name || m.label)} <span class="opt">${esc(m.handle)}</span></span></label>`).join("")}
-        <p class="hint">Either or both. Each is a button the client taps.</p>
+        <p class="hint">${usable.length > 2 ? "Any of them." : "Either or both."} Each is a button the client taps.</p>
       </div>`
     : `
       <dl class="detail">
@@ -11978,15 +11995,16 @@ function paymentSettingsHtml(){
         and a send that includes it will be refused. Add the link below, or switch it off.</p>` : ""}
       <label class="f"><span>Show to the client as</span>
         <input id="pm_name_${esc(m.id)}" value="${esc(val("display_name"))}" placeholder="${esc(m.label)}"></label>
-      <label class="f"><span>Handle <span class="opt">shown to the client, exactly as typed</span></span>
+      <label class="f"><span>${m.id === "card" ? "Line under the button" : "Handle"} <span class="opt">shown to the client, exactly as typed</span></span>
         <input id="pm_handle_${esc(m.id)}" value="${esc(val("handle"))}"
-          placeholder="${m.id === "venmo" ? "@Your-Venmo-Name" : "$YourCashtag"}"></label>
+          placeholder="${m.id === "card" ? "Secure checkout by BILL" : m.id === "venmo" ? "@Your-Venmo-Name" : "$YourCashtag"}"></label>
       <label class="f"><span>Payment link <span class="opt">required while this method is on</span></span>
         <input id="pm_url_${esc(m.id)}" value="${esc(val("url"))}"
-          placeholder="${m.id === "venmo" ? "https://venmo.com/u/Your-Venmo-Name" : "https://cash.app/$YourCashtag"}"></label>
-      <p class="hint">The link is never built from the handle. A Venmo handle is written with an
+          placeholder="${m.id === "card" ? "https://\u2026" : m.id === "venmo" ? "https://venmo.com/u/Your-Venmo-Name" : "https://cash.app/$YourCashtag"}"></label>
+      ${m.id === "card" ? `<p class="hint">Paste the payment link from BILL &rarr; Receivables &rarr; Payment links.
+        Open it yourself first: it must show a card form without asking anyone to sign in.</p>` : `<p class="hint">The link is never built from the handle. A Venmo handle is written with an
         @ and its web address is not &mdash; guessing one from the other sends a client somewhere
-        that is not yours. Paste the address from the app.</p>
+        that is not yours. Paste the address from the app.</p>`}
       <label class="f"><span>Instructions <span class="opt">(optional)</span></span>
         <input id="pm_note_${esc(m.id)}" value="${esc(val("instructions"))}"
           placeholder="e.g. Include your case number in the note"></label>
@@ -24994,11 +25012,10 @@ function fcWords(d){
    while still hunting for the transaction note; what they DO enter is
    validated by the Worker, and its message is shown rather than paraphrased.
 
-   Credit card and Other are absent by owner correction, 2026-08-15: the firm
-   does not accept them, and a method it cannot take would push the failure
-   onto the client mid-retainer. */
+   Card is here since 2026-12-29 (owner): the firm's BILL account takes cards.
+   Other is still absent by owner correction, 2026-08-15. */
 const RETAINER_METHOD_OPTIONS = [
-  ["cash_app", "Cash App"], ["venmo", "Venmo"], ["check", "Check"],
+  ["cash_app", "Cash App"], ["venmo", "Venmo"], ["card", "Credit / Debit Card"], ["check", "Check"],
   ["cash", "Cash"], ["ach_bill", "ACH / BILL"],
 ];
 
@@ -32143,13 +32160,15 @@ async function loadCI(){
 }
 
 function ciNewForm(src){
+  payCfgQuiet();
   if(CI_FILTER === "returned"){ CI_FILTER = "all"; CI_Q = ""; }
   CI_FORM = src ? { id: src.id, client_name: src.client_name, client_phone: src.client_phone,
       client_email: src.client_email || "", choice: ciFlat(src) ? "" : src.retainer_choice || "",
       custom: src.retainer_choice === "custom" ? (src.retainer_cents / 100).toFixed(2) : "",
       nr: ciFlat(src) || src.nonref_cents == null ? "" : (src.nonref_cents / 100).toFixed(2),
       pay: (src.payment_methods || []).length > 0,
-      payM: (src.payment_methods || []).length === 1 ? src.payment_methods[0] : "both",
+      payM: (src.payment_methods || []).length === 1 ? src.payment_methods[0]
+        : (src.payment_methods || []).includes("card") ? "all" : "both",
       confirm: false, err: "" }
     : { id: null, client_name: "", client_phone: "", client_email: "", choice: "",
         custom: "", nr: "", pay: false, payM: "both", confirm: false, err: "" };
@@ -32171,6 +32190,7 @@ function ciNewForm(src){
    arrived); and it quotes no figure of its own — with a prepared intake the
    retainer is that intake's agreed one, composed by the Worker. */
 function poNew(linkId, contact){
+  payCfgQuiet();
   CI_PREVIEW = null; CI_MSG = ""; CI_ERR = "";
   PO = { linkId: linkId || "", fixed: Boolean(linkId), name: "", phone: "", choice: "both",
     inclRet: true, retainer: "", msg: "", state: "idle", err: "", note: "", src: null, seq: 0 };
@@ -32245,7 +32265,7 @@ function poHtml(){
         ${links.map(l => `<option value="${esc(l.id)}" ${o.linkId === l.id ? "selected" : ""}>${esc(l.client_name)} &mdash; ${esc(l.retainer)}</option>`).join("")}
       </select></label>`}
     <fieldset class="ci-choices"><legend>Payment options to send</legend>
-      ${opt("cash_app", "Cash App")}${opt("venmo", "Venmo")}${opt("both", "Both")}
+      ${payChoices().map(([v, t]) => opt(v, t)).join("")}
     </fieldset>
     <label class="cap"><input type="checkbox" id="po_inclret" data-act-change="poRet" ${o.inclRet ? "checked" : ""}>
       <span>Include the agreed ${amt}</span></label>
@@ -32270,7 +32290,7 @@ function poHtml(){
   </div>`;
 }
 function ciPayWords(ids){
-  const n = { cash_app: "Cash App", venmo: "Venmo" };
+  const n = { cash_app: "Cash App", venmo: "Venmo", card: "Card" };
   return (ids || []).map(x => n[x] || x).join(" + ");
 }
 
@@ -32404,11 +32424,11 @@ function ciFormHtml(){
       <label class="cap"><input type="checkbox" id="ci_pay" data-act-change="ciPayChk" ${f.pay ? "checked" : ""}>
         <span>Include Payment Options With Intake</span></label>
       ${f.pay ? `<div class="ci-paym" role="radiogroup" aria-label="Payment options to include">
-        ${[["cash_app", "Cash App"], ["venmo", "Venmo"], ["both", "Both"]].map(([v, t]) => `<label class="ci-opt${f.payM === v ? " on" : ""}">
+        ${payChoices().map(([v, t]) => `<label class="ci-opt${f.payM === v ? " on" : ""}">
           <input type="radio" name="ci_paym" data-act-change="ciPayM" value="${v}" ${f.payM === v ? "checked" : ""}><span><b>${t}</b></span></label>`).join("")}
       </div>` : ""}
       <span class="hint">After submitting, the client is shown the agreed ${flat ? "flat fee" : "retainer, the non-refundable portion"} and
-        buttons that open the firm's Cash App or Venmo. Nothing is charged automatically and nothing is marked paid.</span>
+        buttons that open the firm's ${cardOn() ? "Cash App, Venmo or card page" : "Cash App or Venmo"}. Nothing is charged automatically and nothing is marked paid.</span>
     </div>
     <label class="cap ci-confirm"><input type="checkbox" id="ci_confirm" data-act-change="ciCollectChk" ${f.confirm ? "checked" : ""}>
       <span>I confirm the ${flat ? "flat fee and what it covers" : "retainer, non-refundable amount and daily minimum"} for this client.</span></label>
@@ -33720,6 +33740,9 @@ function invoiceDocHtml(i){
     ${i.billcom_url ? `<p style="font-size:.9rem"><b>Pay electronically via Bill.com</b><br>
       <a href="${esc(i.billcom_url)}" rel="noopener noreferrer">${esc(i.billcom_url)}</a><br>
       Electronic payment instructions provided with invoice.</p>` : ""}
+    ${i.card_payment ? `<p style="font-size:.9rem"><b>Pay by ${esc(i.card_payment.label)}</b><br>
+      <a href="${esc(i.card_payment.url)}" rel="noopener noreferrer">${esc(i.card_payment.url)}</a><br>
+      Enter the balance due and invoice number ${esc(i.invoice_no || "")} at checkout.</p>` : ""}
     <p style="font-size:.88rem;color:var(--muted)">${esc(cfg.payment_instructions || "")}</p>
     <p style="font-size:.85rem;border-top:1px solid var(--line);padding-top:10px;color:var(--muted)">${esc(cfg.invoice_footer || "")}</p>
   </div>`;

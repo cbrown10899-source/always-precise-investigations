@@ -3477,15 +3477,13 @@ section('The retainer balance on a private case');
      await page.locator('#ret_amt').count() === 1 && await page.locator('#ret_method').count() === 1
      && await page.locator('#ret_date').count() === 1 && await page.locator('#ret_ref').count() === 1);
 
-  /* Owner correction 2026-08-15: the firm does not accept these two, so they
-     are not offered — a method it cannot take pushes the failure onto the
-     client mid-retainer. */
+  /* Card is accepted since 2026-12-29 (owner, BILL). Other still is not. */
   const methods = await page.locator('#ret_method option').allInnerTexts();
-  ok('the five accepted methods are offered',
-     ['Cash App', 'Venmo', 'Check', 'Cash', 'ACH / BILL'].every(m => methods.includes(m)),
+  ok('the six accepted methods are offered',
+     ['Cash App', 'Venmo', 'Credit / Debit Card', 'Check', 'Cash', 'ACH / BILL'].every(m => methods.includes(m)),
      methods.join('|'));
-  ok('and credit card and other are not selectable',
-     !methods.some(m => /credit|other/i.test(m)), methods.join('|'));
+  ok('and other is not selectable',
+     !methods.some(m => /other/i.test(m)), methods.join('|'));
 
   await page.locator('#ret_amt').fill('1500');
   await page.locator('#ret_method').selectOption('venmo');
@@ -3803,9 +3801,9 @@ section('Record payment is reachable from the case overview');
      && await page.locator('.ovcard #ret_date').count() === 1
      && await page.locator('.ovcard #ret_ref').count() === 1);
   const methods = await page.locator('#ret_method option').allInnerTexts();
-  ok('with the same five accepted methods and nothing else',
-     ['Cash App', 'Venmo', 'Check', 'Cash', 'ACH / BILL'].every(m => methods.includes(m))
-     && !methods.some(m => /credit|other/i.test(m)), methods.join('|'));
+  ok('with the same six accepted methods and nothing else',
+     ['Cash App', 'Venmo', 'Credit / Debit Card', 'Check', 'Cash', 'ACH / BILL'].every(m => methods.includes(m))
+     && !methods.some(m => /other/i.test(m)), methods.join('|'));
 
   await page.locator('#ret_amt').fill('600');
   await page.locator('#ret_method').selectOption('cash_app');
@@ -7368,8 +7366,8 @@ section('A returned private intake shows the retainer pending and the way to act
      has(await text(page, 'body'), 'API-RP-1'));
   ok('with the existing retainer form already open — the same one Overview uses',
      await page.locator('#ret_amt').count() === 1);
-  ok('and its method list is the five the owner approved, plus the blank',
-     (await page.locator('#ret_method option').allInnerTexts()).length === 6,
+  ok('and its method list is the six the owner approved, plus the blank',
+     (await page.locator('#ret_method option').allInnerTexts()).length === 7,
      (await page.locator('#ret_method option').allInnerTexts()).join('|'));
   await page.close();
 }
@@ -34918,6 +34916,66 @@ try {
   ok('Released now holds all three', /Released \(3\)/.test(await page.locator('[data-act="spamStatus"][data-status="released"]').innerText()));
   await page.close();
 } catch (e) { ok('the spam section ran to its end without throwing', false, e && e.message); }
+
+/* CARD PAYMENTS (owner, 2026-12-29). Last, and it switches the card back off,
+   so every section above runs against the shipped state: card off. */
+section('Card payments: nothing shows until the card is switched on, then every private screen offers it');
+try {
+  const LINK = 'https://pay.example.test/always-precise';
+  const page = await newPage();
+  await signIn(page, 'trever', 'AdminPassword1x');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const values = name => page.locator(`input[name="${name}"]`).evaluateAll(els => els.map(e => e.value).join());
+  const openPo = async () => { await page.evaluate(() => { TAB = 'cintakes'; navClose(); poNew(''); });
+    await page.waitForSelector('#po'); await page.waitForTimeout(500); };
+  await openPo();
+  ok('while the card is off, Send Payment Options offers what it always did', await values('po_choice') === 'cash_app,venmo,both');
+
+  const openSettings = async () => { await page.setViewportSize({ width: 1200, height: 900 });
+    await page.locator('.tabs button', { hasText: 'Settings' }).click(); await page.waitForSelector('[data-pay="card"]'); };
+  await openSettings();
+  const row = page.locator('.feebox[data-pay="card"]');
+  ok('Settings lists the card, switched off, with no link', /off/i.test(await row.locator('.tag').first().innerText())
+     && await page.locator('#pm_url_card').inputValue() === '');
+  await row.locator('.btn', { hasText: 'Save and switch on' }).click(); await page.waitForTimeout(500);
+  ok('it will not switch on without a link', /payment link/.test(await page.locator('#app').innerText())
+     && /off/i.test(await row.locator('.tag').first().innerText()));
+  await page.locator('#pm_url_card').fill(LINK);
+  await row.locator('.btn', { hasText: 'Save and switch on' }).click(); await page.waitForTimeout(500);
+  ok('with the link pasted it switches on', /^on$/i.test((await row.locator('.tag').first().innerText()).trim()));
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (process.env.CARD_SHOT) { await row.scrollIntoViewIfNeeded(); await row.screenshot({ path: process.env.CARD_SHOT + '-settings.png' }); }
+
+  await openPo();
+  ok('once on, the card and all three are choices', await values('po_choice') === 'cash_app,venmo,both,card,all', await values('po_choice'));
+  await page.locator('#po_inclret').uncheck();
+  await page.locator('input[name="po_choice"][value="all"]').check();
+  await page.waitForFunction(l => PO && PO.state === 'ok' && PO.msg.includes(l), LINK, { timeout: 5000 });
+  const g = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth,
+    low: [...document.querySelectorAll('#po .ci-opt')].filter(e => e.getBoundingClientRect().height < 44).length }));
+  ok('390: five choices fit the phone at the tap floor', g.over <= 1 && g.low === 0, JSON.stringify(g));
+  if (process.env.CARD_SHOT) await page.locator('#po').screenshot({ path: process.env.CARD_SHOT + '-send.png' });
+
+  const made = await page.evaluate(() => api('/client-intakes', { method: 'POST', body: { client_name: 'Cardy Client',
+    client_phone: '434-555-0177', confirm_terms: true, retainer_choice: '2400', non_refundable: '600',
+    include_payment: true, payment_methods: 'all' } }));
+  const shown = await page.evaluate(async t => (await api('/client-intake/' + t)).payment, made.link.url.split(/[#/=]/).pop());
+  const cp = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await cp.goto(made.link.url); await cp.waitForSelector('[data-step="client"]', { timeout: 8000 });
+  await cp.evaluate(p => { document.getElementById('app').innerHTML = '<div class="card">' + payHtml(p) + '</div>'; }, shown);
+  const btns = await cp.locator('.pbtn').evaluateAll(a => a.map(x => x.href));
+  ok('the client page shows three buttons and the card one opens the pasted link', btns.length === 3 && btns[2] === LINK, btns.join(' '));
+  ok('and tells the client what to type at checkout', /enter the agreed amount/.test(await cp.locator('#payopts').innerText()));
+  ok('the client page does not scroll sideways', await cp.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1);
+  if (process.env.CARD_SHOT) await cp.locator('#payopts').screenshot({ path: process.env.CARD_SHOT + '-client.png' });
+  await cp.close();
+
+  await openSettings();
+  await row.locator('.btn', { hasText: 'Save and switch off' }).click(); await page.waitForTimeout(500);
+  await openPo();
+  ok('switched off, it leaves every screen again', await values('po_choice') === 'cash_app,venmo,both');
+  await page.close();
+} catch (e) { ok('the card section ran to its end without throwing', false, e && e.message); }
 
 await browser.close();
 server.close();

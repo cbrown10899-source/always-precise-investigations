@@ -169,6 +169,26 @@ along with that one email, decides whether the agreed retainer is a property of
 the **case** or of the **send**. The owner's phrasing — *"becomes the AGREED
 RETAINER for that specific private client/case"* — reads as the former.
 
+## ⚠️ OWNER ADDITION, 2026-12-29 — CARD, FOR PRIVATE CLIENTS
+
+The firm's BILL account is approved for cards. This **replaces two earlier
+rules**: "no credit card" (2026-08-15, below) and "do not add Bill.com to
+Private" (`BILLCOM.md`). "Other" is still refused.
+
+- `card` is a third entry in `PAY_METHODS`. It ships **OFF with no link**, so no
+  client-facing screen offers it until an admin pastes BILL's payment link at
+  Settings → Private client payment methods and presses *Save and switch on*.
+  https only. The link is never written in this public repository.
+- Once on: rate-sheet emails, payment-options emails, the text message, client
+  intakes, and private invoices with a balance due. `both` still means Cash App
+  + Venmo; `card` and `all` are new choices.
+- **Private only**, by the same `CONTEXT_TAKES_PAYMENT` gate. Law firms and
+  carriers use the separate Bill.com switch in Settings → Invoice defaults.
+- Record Payment lists Credit / Debit Card whether or not the switch is on:
+  recording money that arrived is not offering a way to pay.
+- BILL does not tell the portal a card was charged. A person checks BILL and
+  records the payment, as with Cash App and Venmo.
+
 ## ⚠️ OWNER CORRECTION, 2026-08-15 — the accepted payment methods
 
 **Credit Card and Other are REMOVED.** The Record Payment methods are exactly:

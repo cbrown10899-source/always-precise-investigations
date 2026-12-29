@@ -2707,16 +2707,16 @@ section('The two internal calculations never share a number');
      (await call(env, '/cases/API-RB1/retainer', { method: 'POST', cookie: admin,
        body: { received: true, method: 'bitcoin' } })).status === 400);
 
-  /* Owner correction 2026-08-15: the firm does not take these, so they are not
-     offered. Offering a method it cannot accept pushes the failure onto the
+  /* Owner correction 2026-08-15: a method the firm does not take is not
+     offered. (Card left this list on 2026-12-29, when BILL approved the firm.) Offering a method it cannot accept pushes the failure onto the
      client mid-retainer, and "other" records that money arrived by a means
      nobody wrote down — the one thing a payment record exists to prevent. */
-  for (const gone of ['card', 'other']) {
+  for (const gone of ['other', 'bill_com']) {
     ok(`${gone} is not an accepted retainer method`,
        (await call(env, '/cases/API-RB1/retainer', { method: 'POST', cookie: admin,
          body: { received: true, method: gone } })).status === 400);
   }
-  for (const kept of ['cash_app', 'venmo', 'check', 'cash', 'ach_bill']) {
+  for (const kept of ['cash_app', 'venmo', 'card', 'check', 'cash', 'ach_bill']) {
     ok(`${kept} is accepted`,
        (await call(env, '/cases/API-RB1/retainer', { method: 'POST', cookie: admin,
          body: { retainer_amount: 2000, received: true, method: kept } })).status === 200);
@@ -2839,7 +2839,10 @@ section('The two internal calculations never share a number');
        body: { amount: -50, method: 'cash' } })).status === 400);
   ok('an unaccepted method is refused on a payment too',
      (await call(env, '/cases/API-RB3/retainer/payment', { method: 'POST', cookie: admin,
-       body: { amount: 100, method: 'card' } })).status === 400);
+       body: { amount: 100, method: 'other' } })).status === 400);
+  ok('a card payment is refused for want of an amount, not for being a card',
+     /positive amount/.test((await jsonOf(await call(env, '/cases/API-RB3/retainer/payment', { method: 'POST', cookie: admin,
+       body: { method: 'card' } }))).error));
   ok('an investigator cannot record a payment',
      (await call(env, '/cases/API-RB3/retainer/payment', { method: 'POST', cookie: inv,
        body: { amount: 100 } })).status === 403);
@@ -6419,7 +6422,11 @@ section('Private-client payment methods are the office\'s own configuration');
      (await call(env, '/payment-methods/venmo', { method: 'POST', cookie: inv,
        body: { enabled: true, handle: '@someone-else' } })).status === 403);
 
-  const start = (await jsonOf(await call(env, '/payment-methods', { cookie: admin }))).methods;
+  const every = (await jsonOf(await call(env, '/payment-methods', { cookie: admin }))).methods;
+  const start = every.filter(m => m.id !== 'card');
+  const card0 = every.find(m => m.id === 'card');
+  ok('the card arrives OFF, with no link and not as a firm default', every.length === 3 && card0
+     && card0.enabled === false && card0.url === '' && card0.from_default === false, JSON.stringify(card0));
   /* Owner 2026-08-15: both destinations are configured and ON out of the box,
      so the working state is the default rather than an empty form. */
   ok('both methods arrive configured and on', start.length === 2
@@ -25552,6 +25559,88 @@ section('Payment options with an intake: Settings decides what is offered, and a
      && r.j.code === 'payment_method_unusable' && /Venmo/.test(r.j.error), JSON.stringify(r.j));
   const m = await call(env, '/payment-options/message', { method: 'POST', cookie: admin, body: { methods: 'venmo' } });
   ok('the message refuses it the same way', m.status === 400 && (await jsonOf(m)).code === 'payment_method_unusable');
+}
+
+section('Card payments: off until a real link is switched on, private clients only');
+{
+  const { env, admin } = await cilSetup();
+  const realFetch = globalThis.fetch;
+  let mailed = null;
+  env.RESEND_API_KEY = 'test-resend-key'; env.MAIL_PER_MINUTE = '50';
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).includes('api.resend.com')) return realFetch(url, init);
+    const m = JSON.parse(init.body); if (/client@example/.test(JSON.stringify(m.to))) mailed = m;
+    return new Response('{"id":"re_1"}', { status: 200 });
+  };
+  const LINK = 'https://pay.example.test/always-precise';
+  const setCard = body => call(env, '/payment-methods/card', { method: 'POST', cookie: admin, body });
+  const msg = async methods => { const r = await call(env, '/payment-options/message', { method: 'POST', cookie: admin, body: { methods } });
+    return { status: r.status, j: await jsonOf(r) }; };
+
+  // OFF: refused by name where it is asked for, absent where it is not
+  let r = await msg('card');
+  ok('while off, asking for the card is refused by name', r.status === 400 && r.j.code === 'payment_method_off'
+     && /Credit \/ Debit Card/.test(r.j.error), JSON.stringify(r.j));
+  let mk = await cilMake(env, admin, { retainer_choice: '2400', include_payment: true, payment_methods: 'all' });
+  ok('and so is an intake asking for all three', mk.res.status === 400 && mk.j.code === 'payment_method_off');
+  const send = body => call(env, '/sheets/private_retainer/email', { method: 'POST', cookie: admin,
+    body: { to: 'client@example.com', include_payment: true, ...body } });
+  let s = await jsonOf(await send({}));
+  ok('while off, a send that names no method carries exactly the two apps',
+     s.included && s.included.payment_methods.map(m => m.id).join() === 'cash_app,venmo', JSON.stringify(s));
+
+  ok('it cannot be switched on without a link', (await setCard({ enabled: true, handle: 'x' })).status === 400);
+  ok('nor with a plain http one', (await setCard({ enabled: true, url: 'http://pay.example.test/x' })).status === 400);
+  const conf = (await jsonOf(await call(env, '/payment-methods', { cookie: admin }))).methods.find(m => m.id === 'card');
+  ok('with an https link it can', (await setCard({ enabled: true, display_name: conf.display_name, handle: conf.handle,
+     instructions: conf.instructions, url: LINK })).status === 200);
+
+  // ON
+  r = await msg('all');
+  ok('the message offers all three, worded for three, with the link exactly as typed', r.status === 200
+     && r.j.message.includes('You may use any of these payment options:')
+     && r.j.message.includes(`Credit / Debit Card: Secure checkout by BILL\n${LINK}\nAt checkout, enter the agreed amount`)
+     && r.j.message.includes('Cash App: $TreverB'), r.j.message);
+  r = await msg('both');
+  ok('"both" still means Cash App and Venmo', r.status === 200 && !r.j.message.includes(LINK));
+  mk = await cilMake(env, admin, { retainer_choice: '2400', include_payment: true, payment_methods: 'card' });
+  const rd = await jsonOf(await call(env, `/client-intake/${cilTok(mk.j.link)}`));
+  ok('an intake can carry the card alone, with what to type at checkout', mk.res.status === 201
+     && rd.payment.methods.length === 1 && rd.payment.methods[0].url === LINK && /case number/.test(rd.payment.methods[0].instructions)
+     && /secure card page/.test(rd.payment.note), JSON.stringify(rd.payment));
+  s = await jsonOf(await send({ methods: ['card'] }));
+  ok('the private sheet email can carry it', s.included && s.included.payment_methods.map(m => m.id).join() === 'card', JSON.stringify(s));
+  ok('in both halves of the email, and without the two apps', mailed && [mailed.html, mailed.text].every(b =>
+     b.includes(LINK) && b.includes('PAY WITH CREDIT / DEBIT CARD') && !b.includes('cash.app')));
+
+  // THE BOUNDARY: on, and still never a law firm or a carrier
+  const lg = await send({ methods: ['card'], send_context: 'legal' });
+  const lj = await jsonOf(lg);
+  ok('a law firm send refuses the card by name', lg.status === 400 && lj.code === 'legal_no_payment_block' && /card/.test(lj.error), JSON.stringify(lj));
+  const ins = await call(env, '/sheets/insurance_assignment/email', { method: 'POST', cookie: admin,
+    body: { to: 'adjuster@carrier.example', include_payment: true, methods: ['card'] } });
+  ok('and so does a carrier send', ins.status === 400, String(ins.status));
+  const sh = await jsonOf(await call(env, '/sheets', { cookie: admin }));
+  ok('switching the card on does not switch Bill.com on for firms and carriers', sh.billcom_ready === false);
+  ok('offering a card records nothing as paid', (await payCounts(env)).retainer_payment === 0);
+
+  // PRIVATE INVOICE: the link while something is owed and the card is on
+  const sub = await jsonOf(await call(env, `/client-intake/${cilTok(mk.j.link)}/submit`, { method: 'POST', body: cilClientBody(rd) }));
+  const mkInv = await call(env, `/cases/${sub.case_no}/invoices`, { method: 'POST', cookie: admin, body: {} });
+  const ij = await jsonOf(mkInv);
+  const inv = ij.invoice || ij;
+  await env.DB.prepare(`INSERT INTO invoice_lines (invoice_id, sort, description, qty, rate, amount)
+     VALUES (?, 1, 'Surveillance', 4, 100, 400)`).bind(inv.id).run();
+  const view = async () => { const x = await jsonOf(await call(env, `/invoices/${inv.id}`, { cookie: admin })); return x.invoice || x; };
+  let v = await view();
+  ok('a private invoice with a balance carries the card link', v.balance_due > 0 && v.card_payment && v.card_payment.url === LINK
+     && !v.billcom_url, JSON.stringify({ b: v.balance_due, c: v.card_payment, u: v.billcom_url }));
+  await setCard({ enabled: false, url: LINK });
+  v = await view();
+  ok('and drops it the moment the card is switched off', !('card_payment' in v), JSON.stringify(v.card_payment));
+  const gone = await jsonOf(await call(env, `/client-intake/${cilTok(mk.j.link)}`));
+  ok('as does a client page that offered it', !gone.payment, JSON.stringify(gone.payment));
+  globalThis.fetch = realFetch;
 }
 
 section('Send Payment Options: the message is composed in the owner\'s words and sends nothing');

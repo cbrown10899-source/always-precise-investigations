@@ -382,7 +382,8 @@ function payHtml(p){
       : `<div class="prow"><span>Agreed retainer</span><b>${esc(p.retainer)}</b></div>`}
     ${p.non_refundable ? `<div class="prow"><span>Non-refundable portion</span><b>${esc(p.non_refundable)}</b></div>` : ""}
     <div class="pbtns">${p.methods.map(m => `<a class="pbtn" href="${esc(m.url)}" target="_blank" rel="noopener noreferrer"
-      >Pay with ${esc(m.label)}<span class="handle">${esc(m.handle)}</span></a>`).join("")}</div>
+      >Pay with ${esc(m.label)}${m.handle ? `<span class="handle">${esc(m.handle)}</span>` : ""}</a>${
+      m.instructions ? `<p class="pnote">${esc(m.instructions)}</p>` : ""}`).join("")}</div>
     <p class="pnote">${esc(p.note)}</p></section>`;
 }
 
