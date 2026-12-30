@@ -2301,16 +2301,16 @@ const LEGAL_FLAT = { locate: 250, process: 250 };
    cannot be widened in place, so a list that changes belongs in code — which
    this one promptly did.
 
-   CREDIT CARD AND OTHER ARE DELIBERATELY ABSENT. The firm does not accept
-   them. Offering a method it cannot take invites a client to try paying by one,
+   CARD IS ACCEPTED SINCE 2026-12-29 (owner): the firm's BILL account takes
+   cards, so a card payment that arrives has to be recordable as one. OTHER IS
+   STILL DELIBERATELY ABSENT. Offering a method it cannot take invites a client to try paying by one,
    and that failure lands on the client mid-retainer while the office only finds
    out when the money never arrives. "Other" is worse than useless in a payment
    record: it states that money came in by a means nobody wrote down, which is
-   the precise thing a payment record exists to prevent. The original handoff
-   listed both; the correction is later and governs. */
-const RETAINER_METHODS = ['cash_app', 'venmo', 'check', 'cash', 'ach_bill', 'mail_check'];
+   the precise thing a payment record exists to prevent. */
+const RETAINER_METHODS = ['cash_app', 'venmo', 'card', 'check', 'cash', 'ach_bill', 'mail_check'];
 const RETAINER_METHOD_LABEL = {
-  cash_app: 'Cash App', venmo: 'Venmo', check: 'Check', cash: 'Cash',
+  cash_app: 'Cash App', venmo: 'Venmo', card: 'Credit / Debit Card', check: 'Check', cash: 'Cash',
   ach_bill: 'ACH / BILL',
   /* MAIL-CHECK.md (owner, 2026-09-01): how a LEGAL retainer arrives when the
      firm mails one. This column carries no CHECK — the list above is the
@@ -2653,7 +2653,21 @@ const PAY_METHODS = [
   { id: 'venmo', label: 'Venmo',
     display_name: 'Venmo', handle: '@Trever-Brown-9',
     url: 'https://venmo.com/u/Trever-Brown-9' },   // no @ in the path, deliberately
+  /* CARD — the firm's own BILL payment page (owner, 2026-12-29). `off` is the
+     whole difference: it ships OFF with NO link, so nothing anywhere offers it
+     until an admin pastes the real one in Settings and switches it on. The
+     link lives in the payment_methods row and is never written here or
+     guessed. Private clients only, by the same context gate as the two above;
+     law firms and carriers keep `billcomConfig`, which is a separate switch. */
+  { id: 'card', label: 'Credit / Debit Card', off: true,
+    display_name: 'Credit / Debit Card', handle: 'Secure checkout by BILL', url: '',
+    instructions: 'At checkout, enter the agreed amount and your full name. '
+      + 'Please use the same name you gave our office so we can match your payment.' },
 ];
+/* How a refusal names the private-client methods: the card is mentioned only
+   when it was one of the things asked for. */
+const consumerMethodWords = asked => (asked || []).includes('card')
+  ? 'Cash App, Venmo and card payments' : 'Cash App and Venmo';
 /* rateSheets() has its own local `money`; this is the same formatting for the
    payment block, which is built outside that function. */
 const usd = n => '$' + Number(n).toLocaleString('en-US');
@@ -3136,9 +3150,9 @@ async function paymentConfig(env) {
     const row = byId[m.id];
     if (!row) {
       return {
-        id: m.id, label: m.label, enabled: true,
+        id: m.id, label: m.label, enabled: !m.off,
         display_name: m.display_name, handle: m.handle, url: m.url,
-        instructions: '', updated_at: null, from_default: true,
+        instructions: m.instructions || '', updated_at: null, from_default: !m.off,
       };
     }
     return {
@@ -3232,6 +3246,10 @@ async function setPaymentMethod(request, env, user, id) {
   const url = safePayUrl(rawUrl);
   if (rawUrl && !url) {
     return json({ error: 'A payment link must be a full http(s) URL, or left empty.' }, 400);
+  }
+  /* A card number is typed on the page this opens, so it is https or nothing. */
+  if (id === 'card' && url && !url.startsWith('https:')) {
+    return json({ error: 'The card payment link must start with https://.' }, 400);
   }
 
   const enabled = body.enabled === true || body.enabled === 1 || body.enabled === '1' ? 1 : 0;
@@ -3725,7 +3743,7 @@ async function emailSheet(request, env, user, id) {
         + 'Mail Check is available now.', code: 'billcom_not_configured' }, 400);
     }
     const who = linkedCase ? `${linkedCase} is a ${sendCtx} assignment` : `This is a ${sendCtx} assignment`;
-    return json({ error: `${who} — Cash App and Venmo are private-client methods and cannot be `
+    return json({ error: `${who} — ${consumerMethodWords(rawMethods)} are private-client methods and cannot be `
       + `included. The payment options here are Mail Check${billcom.ready ? ' and Bill.com' : ''}.`,
       code: 'legal_no_payment_block' }, 400);
   }
@@ -13061,8 +13079,17 @@ async function invoiceWithMoney(env, inv) {
     const billcom = billcomConfig(cfg);
     if (billcom.ready) billcomUrl = billcom.payment_url;
   }
+  /* A PRIVATE invoice carries the card link (owner, 2026-12-29) on the same
+     terms as every other private offer: switched on in Settings with a real
+     link, through the one function that knows the boundary. Absent otherwise,
+     and absent once nothing is owed. */
+  let card;
+  if (invCtx === SEND_CONTEXT.PRIVATE && Number(money.balance_due) > 0) {
+    const [m] = await paymentOptionsFor(env, ['card'], [], invCtx);
+    if (m) card = { label: m.label, url: m.url };
+  }
   return { ...inv, refs_json: undefined, refs, lines: lines || [], payments: payments || [],
-           send_context: invCtx || undefined, remit_address: remit, billcom_url: billcomUrl,
+           send_context: invCtx || undefined, remit_address: remit, billcom_url: billcomUrl, card_payment: card,
            ...money, retainer: await retainerBlock(env, inv, invSub),
            display_status: invoiceDisplayStatus(inv, money) };
 }
@@ -18707,9 +18734,11 @@ async function cilRow(env, id) {
 
    THE AMOUNT IS THE AGREED ONE. A prepared intake's message states that
    intake's retainer — the figure fixed on its link — and never a typed one. */
-const CIL_PAY_CHOICES = { cash_app: ['cash_app'], venmo: ['venmo'], both: ['cash_app', 'venmo'] };
+const CIL_PAY_CHOICES = { cash_app: ['cash_app'], venmo: ['venmo'], both: ['cash_app', 'venmo'],
+  card: ['card'], all: ['cash_app', 'venmo', 'card'] };
 
-/* Which methods a request asked for: 'cash_app' | 'venmo' | 'both', or a list
+/* Which methods a request asked for: 'cash_app' | 'venmo' | 'both' (those two)
+   | 'card' | 'all', or a list
    of ids. Null for nothing usable — the caller refuses by name. */
 function cilPayWanted(v) {
   if (typeof v === 'string' && CIL_PAY_CHOICES[v]) return CIL_PAY_CHOICES[v];
@@ -18722,7 +18751,7 @@ function cilPayWanted(v) {
 
 /* The selection resolved against the configuration. { methods } or { error, code }. */
 async function cilPayResolve(env, ids) {
-  if (!ids) return { error: 'Choose Cash App, Venmo or both.', code: 'payment_methods_required' };
+  if (!ids) return { error: 'Choose at least one payment option.', code: 'payment_methods_required' };
   const broken = [];
   const methods = await paymentOptionsFor(env, ids, broken, SEND_CONTEXT.PRIVATE);
   if (broken.length) {
@@ -18739,7 +18768,10 @@ async function cilPayResolve(env, ids) {
   return { methods };
 }
 
-const cilPublicMethod = m => ({ id: m.id, label: m.label, handle: m.handle, url: m.url });
+/* The card page asks the client to type the amount and a reference, so its
+   instructions travel with it; the two apps' shape is unchanged. */
+const cilPublicMethod = m => ({ id: m.id, label: m.label, handle: m.handle, url: m.url,
+  ...(m.id === 'card' && m.instructions ? { instructions: m.instructions } : {}) });
 
 /* The flat-fee columns, on the `cilPayCol` pattern: absent until portal-setup
    has run, when no flat-fee row can exist either. */
@@ -18776,7 +18808,10 @@ async function cilPayBlock(env, row) {
       : { retainer: centsMoney(row.retainer_cents, anyCents) }),
     ...(row.nonref_cents == null ? {} : { non_refundable: centsMoney(row.nonref_cents, anyCents) }),
     methods,
-    note: 'These buttons open the payment app. Nothing is charged automatically, and your payment '
+    note: (methods.some(m => m.id === 'card')
+      ? 'These buttons open the payment app or the secure card page. Nothing'
+      : 'These buttons open the payment app. Nothing')
+      + ' is charged automatically, and your payment '
       + 'is recorded only once Always Precise Investigations confirms it was received.',
   };
 }
@@ -18788,8 +18823,13 @@ function paymentMessageText(methods, retainer, flatService) {
   const lines = ['Hello, this is Always Precise Investigations.', ''];
   if (retainer && flatService) lines.push(`Your agreed flat fee is ${retainer} (${flatService}).`, '');
   else if (retainer) lines.push(`Your agreed investigation retainer is ${retainer}.`, '');
-  lines.push(methods.length > 1 ? 'You may use either payment option:' : 'You may use this payment option:', '');
-  for (const m of methods) lines.push(`${m.label}: ${m.handle}`, m.url, '');
+  lines.push(methods.length > 2 ? 'You may use any of these payment options:'
+    : methods.length > 1 ? 'You may use either payment option:' : 'You may use this payment option:', '');
+  for (const m of methods) {
+    lines.push(m.handle ? `${m.label}: ${m.handle}` : `${m.label}:`, m.url);
+    if (m.id === 'card' && m.instructions) lines.push(m.instructions);
+    lines.push('');
+  }
   lines.push('Please contact us if you have any questions.', '', 'Thank you,', 'Always Precise Investigations');
   return lines.join('\n');
 }
@@ -20297,7 +20337,7 @@ async function assistantSheetPlan(env, body) {
         + 'Mail Check is available now.', code: 'billcom_not_configured' }, 400) };
     }
     const who = linkedCase ? `${linkedCase} is a ${sendCtx} assignment` : `This is a ${sendCtx} assignment`;
-    return { fail: json({ error: `${who} — Cash App and Venmo are private-client methods and cannot be `
+    return { fail: json({ error: `${who} — ${consumerMethodWords(rawMethods)} are private-client methods and cannot be `
       + `included. The payment options here are Mail Check${billcom.ready ? ' and Bill.com' : ''}.`,
       code: 'legal_no_payment_block' }, 400) };
   }
@@ -21453,7 +21493,7 @@ async function assistantCommandCore(body, env, user) {
       if (!target) {
         const who = String(text)
           .replace(/\$\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, ' ')
-          .replace(/\b(record|log|enter|take|received|receive|payment|paid|retainer|a|the|for|of|from|mail|check|cash|app|venmo|ach|bill|wire|card|dollars?|usd)\b/gi, ' ')
+          .replace(/\b(record|log|enter|take|received|receive|payment|paid|retainer|a|the|for|of|from|mail|check|cash|app|venmo|ach|bill|wire|card|credit|debit|dollars?|usd)\b/gi, ' ')
           .replace(/\s+/g, ' ').trim();
         if (!who) {
           return json({ ok: true, kind: 'status',
@@ -21515,6 +21555,7 @@ async function assistantCommandCore(body, env, user) {
           /\bmail\s*check\b/i.test(text) ? 'mail_check'
         : /\bcash\s*app\b/i.test(text) ? 'cash_app'
         : /\bvenmo\b/i.test(text) ? 'venmo'
+        : /\b(?:credit|debit|card)\b/i.test(text) ? 'card'
         : /\bach\b|\bbill\.?com\b/i.test(text) ? 'ach_bill'
         : /\bcheck\b|\bcheque\b/i.test(text) ? 'check'
         : /\bcash\b/i.test(text) ? 'cash' : '';

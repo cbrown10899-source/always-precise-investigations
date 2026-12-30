@@ -1,5 +1,9 @@
 # Bill.com — prepared, not connected
 
+> **2026-12-29:** the BILL account now exists and takes cards. Private clients got
+> their own card option, separate from everything below — see `PAYMENTS.md`,
+> "CARD, FOR PRIVATE CLIENTS". The legal and insurance switch is unchanged.
+
 ## Owner brief (substance, 2026-09-02)
 
 Prepare the Legal and Insurance payment/rate-sheet architecture so Bill.com
