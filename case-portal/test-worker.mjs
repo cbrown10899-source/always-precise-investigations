@@ -25606,7 +25606,8 @@ section('Card payments: off until a real link is switched on, private clients on
   mk = await cilMake(env, admin, { retainer_choice: '2400', include_payment: true, payment_methods: 'card' });
   const rd = await jsonOf(await call(env, `/client-intake/${cilTok(mk.j.link)}`));
   ok('an intake can carry the card alone, with what to type at checkout', mk.res.status === 201
-     && rd.payment.methods.length === 1 && rd.payment.methods[0].url === LINK && /case number/.test(rd.payment.methods[0].instructions)
+     && rd.payment.methods.length === 1 && rd.payment.methods[0].url === LINK && /your full name/.test(rd.payment.methods[0].instructions)
+     && !/case number/.test(rd.payment.methods[0].instructions)
      && /secure card page/.test(rd.payment.note), JSON.stringify(rd.payment));
   s = await jsonOf(await send({ methods: ['card'] }));
   ok('the private sheet email can carry it', s.included && s.included.payment_methods.map(m => m.id).join() === 'card', JSON.stringify(s));

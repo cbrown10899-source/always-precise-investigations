@@ -2661,8 +2661,8 @@ const PAY_METHODS = [
      law firms and carriers keep `billcomConfig`, which is a separate switch. */
   { id: 'card', label: 'Credit / Debit Card', off: true,
     display_name: 'Credit / Debit Card', handle: 'Secure checkout by BILL', url: '',
-    instructions: 'At checkout, enter the agreed amount, your full name and your case number. '
-      + 'If you do not have a case number yet, enter your phone number instead.' },
+    instructions: 'At checkout, enter the agreed amount and your full name. '
+      + 'Please use the same name you gave our office so we can match your payment.' },
 ];
 /* How a refusal names the private-client methods: the card is mentioned only
    when it was one of the things asked for. */

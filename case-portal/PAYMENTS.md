@@ -186,6 +186,9 @@ Private" (`BILLCOM.md`). "Other" is still refused.
   carriers use the separate Bill.com switch in Settings → Invoice defaults.
 - Record Payment lists Credit / Debit Card whether or not the switch is on:
   recording money that arrived is not offering a way to pay.
+- BILL's payment page asks for the amount, then "Company or full name" and an
+  email (read on the live page, 2026-12-30). The client wording names only those,
+  never a case or invoice number, which has no confirmed box there.
 - BILL does not tell the portal a card was charged. A person checks BILL and
   records the payment, as with Cash App and Venmo.
 

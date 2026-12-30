@@ -33742,7 +33742,7 @@ function invoiceDocHtml(i){
       Electronic payment instructions provided with invoice.</p>` : ""}
     ${i.card_payment ? `<p style="font-size:.9rem"><b>Pay by ${esc(i.card_payment.label)}</b><br>
       <a href="${esc(i.card_payment.url)}" rel="noopener noreferrer">${esc(i.card_payment.url)}</a><br>
-      Enter the balance due and invoice number ${esc(i.invoice_no || "")} at checkout.</p>` : ""}
+      At checkout, enter the balance due and your full name, as shown on this invoice.</p>` : ""}
     <p style="font-size:.88rem;color:var(--muted)">${esc(cfg.payment_instructions || "")}</p>
     <p style="font-size:.85rem;border-top:1px solid var(--line);padding-top:10px;color:var(--muted)">${esc(cfg.invoice_footer || "")}</p>
   </div>`;
