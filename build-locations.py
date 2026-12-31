@@ -674,8 +674,8 @@ def page(p):
 def hub():
     url = f"{DOMAIN}/private-investigator/"
     title = "Private Investigator Near Me | Central Virginia"
-    desc = ("Licensed private investigators in Lynchburg, Roanoke, Charlottesville, Danville and "
-            "nearby Virginia counties. Free consult: " + PHONE_DISPLAY + ".")
+    desc = ("Find a private investigator serving Lynchburg, Forest, Bedford and Central Virginia. "
+            "Call " + PHONE_DISPLAY + " for a free, confidential consultation.")
     # The hub used to be a bare row of city names — 221 words and an ItemList,
     # the thinnest page on the site, on the URL aimed at "private investigator
     # near me". Each area now carries what it actually covers and where its
@@ -779,9 +779,9 @@ def hub():
 <div class="hero"><div class="wrap">
   <p class="eyebrow">Central Virginia</p>
   <h1>Looking for a private investigator near you?</h1>
-  <p class="lede">We are licensed and insured in Virginia and have worked Central Virginia since 2014 —
-  from Lynchburg and Roanoke to Charlottesville, Danville, Farmville and the counties in between. Pick
-  your area below, or simply call; the first conversation is free and confidential.</p>
+  <p class="lede">Choose the area where you need an investigator. We cover <a href="/private-investigator/lynchburg-va/">Lynchburg and Forest</a>,
+  <a href="/private-investigator/bedford-va/">Bedford County</a> and the other Central Virginia communities listed below.
+  Your first conversation is free and confidential.</p>
 {hero_actions()}
 </div></div>
 
@@ -872,9 +872,10 @@ def main():
     claims_revision = max(CONTENT_REVISED, "2026-12-11")
     # Search questions added to three service pages (SEO.md section 16).
     faq_revision = "2026-12-28"
+    local_revision = "2026-12-31"
     urls = [(f"{DOMAIN}/", "1.0", "monthly", service_revision),
-            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", faq_revision),
-            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", faq_revision),
+            (f"{DOMAIN}/infidelity-investigations/", "0.9", "monthly", local_revision),
+            (f"{DOMAIN}/child-custody-investigations/", "0.9", "monthly", local_revision),
             (f"{DOMAIN}/insurance-investigations/", "0.9", "monthly", faq_revision),
             (f"{DOMAIN}/insurance-investigations/vendor-information/", "0.5", "yearly", CONTENT_REVISED),
             # Legal is hand-written like the three service pages above it, and it is
@@ -884,7 +885,7 @@ def main():
             # FROZEN THE WHOLE SITE DEPLOY, exactly as on 2026-08-14. A page that is
             # not in this list is not in the sitemap after the next rebuild.
             (f"{DOMAIN}/legal-investigations/", "0.9", "monthly", CONTENT_REVISED),
-            (f"{DOMAIN}/private-investigator/", "0.9", "monthly", faq_revision)]
+            (f"{DOMAIN}/private-investigator/", "0.9", "monthly", local_revision)]
     urls += [(f'{DOMAIN}/private-investigator/{q["slug"]}/', "0.8", "monthly",
               faq_revision)
              for q in PLACES]
