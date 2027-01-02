@@ -24,7 +24,12 @@
  * if this script is blocked or the Worker is down, nothing on the page waits.
  */
 (function () {
-  var API = 'https://api-visitor-alerts.corlinllc.workers.dev';
+  /* This site's own address first (2027-01-02). Content blockers refuse the
+     whole workers.dev domain, so a visitor using one was never seen — even when
+     their inquiry arrived. The old address stays as the way through while the
+     route does not answer; the opt-outs below come first either way. */
+  var APIS = ['/live-api', 'https://api-visitor-alerts.corlinllc.workers.dev'];
+  var api = 0;
 
   // Respect opt-outs.
   if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl) return;
@@ -90,17 +95,25 @@
 
   function post(path, body, keep) {
     if (excluded()) return Promise.resolve(false);
+    var at = api;
+    // No route there (404/405), or no answer: use the other address from now on.
+    // A view sent twice is one view — the Worker keys it on this page load's id.
+    function next() {
+      if (at + 1 >= APIS.length) return false;
+      if (api === at) api = at + 1;
+      return post(path, body, keep);
+    }
     try {
       // text/plain keeps this a simple request: no preflight, so it still
       // goes when the page is being left.
-      return fetch(API + path, {
+      return fetch(APIS[at] + path, {
         method: 'POST',
         headers: { 'content-type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify(body),
         keepalive: !!keep,
         mode: 'cors',
         credentials: 'omit'
-      }).then(function (r) { return r.ok; }, function () { return false; });
+      }).then(function (r) { return r.status === 404 || r.status === 405 ? next() : r.ok; }, next);
     } catch (e) { return Promise.resolve(false); }
   }
 

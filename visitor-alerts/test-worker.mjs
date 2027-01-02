@@ -123,6 +123,21 @@ const call = (req, env) => worker.fetch(req, env);
     (await call(hit(), env)).status === 200);
 }
 
+// --- the site's own address (/live-api/*) answers the beacon and nothing else
+{
+  const env = makeEnv();
+  const at = (path, init = {}) => { const r = new Request(SITE + path, init); r.cf = {}; return call(r, env); };
+  const moved = (h) => { const r = new Request(SITE + '/live-api/hit', h); r.cf = h.cf; return r; };
+  ok('SITE ADDRESS: a page view is accepted', (await call(moved(hit()), env)).status === 200);
+  ok('SITE ADDRESS: a foreign Origin is still refused', (await call(moved(hit({}, { origin: 'https://evil.example' })), env)).status === 403);
+  ok('SITE ADDRESS: health answers', (await at('/live-api/health')).status === 200);
+  const auth = { headers: { authorization: 'Bearer ' + PASS, 'cf-connecting-ip': '203.0.113.9' } };
+  const shut = [];
+  for (const p of ['/recent', '/visitors', '/visitor', '/classify', '/subscribe', '/unsubscribe', '/vapid-public-key', '/live-api/hit']) shut.push((await at('/live-api' + p, auth)).status);
+  ok('SITE ADDRESS: the dashboard is not reachable there, even with the passcode', shut.every((s) => s === 404), shut.join());
+  ok('the dashboard still answers on its own address', (await call(authed('/recent'), env)).status === 200);
+}
+
 // --- country does not replace or prevent authentication
 {
   const env = makeEnv();

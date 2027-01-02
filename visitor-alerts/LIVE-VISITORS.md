@@ -328,3 +328,15 @@ a handful rather than a history.
 `POST /classify` takes `{id, diagnostic}` or `{browser, diagnostic}`. The rule and
 its reasons are in the repository's `CLAUDE.md`. Nine mutations of the rule each
 fail the Worker suite.
+
+## 2027-01-02 — the beacon's own-domain address
+
+Of the 16 public submissions from October 17 to January 1, 13 had a visit to
+their form page recorded in the hour before and 3 did not. On the last one the
+Worker received no request between 6:56 PM and 10:24 PM, so nothing was
+filtered: the browser never reached it. Checked against AdGuard's published
+rulesets, `||workers.dev^` blocks the Worker's address; nothing blocks
+`/beacon.js` or `/live-api/*` on the site. The beacon tries `/live-api/` first
+and workers.dev second; a view sent twice is one event, keyed by the page
+load's id. Which cause applied to each missed visit is not known, and a browser
+that asks not to be tracked is still not recorded.

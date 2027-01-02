@@ -51,3 +51,37 @@ jobs:
         run: |
           sleep 5
           curl -sf https://api-visitor-alerts.corlinllc.workers.dev/health; echo
+      # The beacon's address on our own domain. Content blockers refuse all of
+      # workers.dev, so without this route those visitors are never seen. Adds
+      # the one route if it is missing and touches no other; the beacon falls
+      # back to workers.dev until it answers.
+      - name: Route /live-api on the site to this Worker
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          NAME=api-visitor-alerts
+          PATTERN='alwayspreciseinvestigations.net/live-api/*'
+          AUTH="Authorization: Bearer $CF_API_TOKEN"
+          CF=https://api.cloudflare.com/client/v4
+          ZONE=$(curl -sS -H "$AUTH" "$CF/zones?name=alwayspreciseinvestigations.net" | jq -r '.result[0].id // empty')
+          [ -n "$ZONE" ] || { echo "::error::The token cannot see the domain; no route was added."; exit 1; }
+          ROUTES=$(curl -sS -H "$AUTH" "$CF/zones/$ZONE/workers/routes")
+          [ "$(jq -r '.success' <<<"$ROUTES")" = "true" ] || { echo "::error::Cannot read Worker routes; nothing was changed."; exit 1; }
+          HAVE=$(jq -r --arg p "$PATTERN" '.result[] | select(.pattern == $p) | .script' <<<"$ROUTES")
+          if [ "$HAVE" = "$NAME" ]; then
+            echo "Route already in place."
+          elif [ -n "$HAVE" ]; then
+            echo "::error::$PATTERN already belongs to $HAVE; nothing was changed."; exit 1
+          else
+            MADE=$(curl -sS -X POST -H "$AUTH" -H 'Content-Type: application/json' \
+              "$CF/zones/$ZONE/workers/routes" \
+              --data "$(jq -n --arg p "$PATTERN" --arg s "$NAME" '{pattern:$p, script:$s}')")
+            [ "$(jq -r '.success' <<<"$MADE")" = "true" ] || { jq -r '.errors[]? | "[\(.code)] \(.message)"' <<<"$MADE"; echo "::error::The route was not created."; exit 1; }
+            echo "Route created."
+          fi
+          for i in 1 2 3 4 5 6; do
+            sleep 5
+            if curl -sf https://alwayspreciseinvestigations.net/live-api/health | jq -e '.ok == true and .journeys == "ready"'; then exit 0; fi
+          done
+          echo "::error::/live-api/health did not answer; the beacon keeps using workers.dev."; exit 1
