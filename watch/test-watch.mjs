@@ -130,12 +130,17 @@ let ipN = 0;
  * address (a fresh one each time — identity here is the token, never the
  * address) and Cloudflare's coarse geography.
  */
-async function wire(ctx, env, log, { fail = '' } = {}) {
-  await ctx.route(WORKER + '/**', async (route) => {
+/* `site` is the beacon's own-domain address: routed to the Worker as in
+   production, or 'absent' (the static server's 404) as before the route exists.
+   `old: 'blocked'` refuses workers.dev the way a content blocker does. */
+async function wire(ctx, env, log, { fail = '', site = 'routed', old = '' } = {}) {
+  const answer = async (route) => {
     const r = route.request();
     const u = new URL(r.url());
     const body = r.postData();
-    if (body) log.push({ path: u.pathname, body });
+    const own = u.origin === ORIGIN;
+    if (!own && old === 'blocked') return route.abort('blockedbyclient');
+    if (body) log.push({ path: u.pathname.replace(/^\/live-api/, ''), body, own });
     if (fail === 'abort') return route.abort('failed');
     if (fail === 'visitors500' && u.pathname === '/visitors') return route.fulfill({ status: 500, contentType: 'application/json', body: '{"ok":false}' });
     const req = new Request('https://w.dev' + u.pathname + u.search, {
@@ -148,7 +153,9 @@ async function wire(ctx, env, log, { fail = '' } = {}) {
     const headers = {};
     res.headers.forEach((v, k) => { headers[k] = v; });
     await route.fulfill({ status: res.status, headers, body: await res.text() });
-  });
+  };
+  await ctx.route(WORKER + '/**', answer);
+  if (site === 'routed') await ctx.route(ORIGIN + '/live-api/**', answer);
 }
 
 /* ------------------------------------------------------------ browser setup */
@@ -308,6 +315,30 @@ await run('Do Not Track, Global Privacy Control and the owner\'s own browser', a
   await humanOn(page); await settle(page, 400);
   ok('an automated browser (navigator.webdriver) sends nothing', log.length === 0);
   await ctx.close();
+});
+
+await run('A content blocker that refuses workers.dev no longer hides the visit', async () => {
+  const visit = async (opts) => {
+    const env = makeEnv(); const log = [];
+    const ctx = await person();
+    await wire(ctx, env, log, opts);
+    const page = await ctx.newPage();
+    await page.goto(ORIGIN + '/inquiry/');
+    await humanOn(page);
+    await settle(page, 600);
+    await page.evaluate(() => window.APIVisitQ.push(['act', 'inquiry_submitted']));
+    await settle(page, 600);
+    await ctx.close();
+    return { log, pages: rowsOf(env, "SELECT path FROM visitor_event WHERE kind = 'page'"), acts: rowsOf(env, "SELECT name FROM visitor_event WHERE name = 'inquiry_submitted'") };
+  };
+  const blocked = await visit({ old: 'blocked' });
+  ok('BLOCKER: the visit is recorded through our own address', blocked.pages.length === 1 && blocked.pages[0].path === '/inquiry/', JSON.stringify(blocked.pages));
+  ok('BLOCKER: the submitted inquiry is recorded too', blocked.acts.length === 1, String(blocked.acts.length));
+  const normal = await visit({});
+  ok('with the route in place nothing goes to workers.dev', normal.log.length > 0 && normal.log.every((x) => x.own), JSON.stringify(normal.log.map((x) => x.own)));
+  ok('an ordinary visit is recorded once', normal.pages.length === 1 && normal.acts.length === 1);
+  const before = await visit({ site: 'absent' });
+  ok('FALLBACK: before the route answers, the visit still goes to workers.dev, once', before.pages.length === 1 && before.acts.length === 1 && before.log.length > 0 && before.log.every((x) => !x.own), JSON.stringify(before.log.map((x) => x.path)));
 });
 
 await run('Analytics fails open: the Worker unreachable changes nothing on the site', async () => {

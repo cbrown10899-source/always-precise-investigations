@@ -1469,9 +1469,20 @@ async function journeyHealth(env) {
 
 const AUTH_ROUTES = new Set(['/subscribe', '/unsubscribe', '/recent', '/visitors', '/visitor', '/classify']);
 
+/* The site's own address for the beacon: alwayspreciseinvestigations.net/live-api/*
+   is routed here by deploy-worker.yml, because content blockers refuse all of
+   workers.dev. Only what a public page needs is answered there — the dashboard
+   and its passcode stay on the workers.dev address. */
+const SITE_PREFIX = '/live-api';
+const SITE_ROUTES = new Set(['/hit', '/t', '/health']);
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith(SITE_PREFIX + '/')) {
+      const inner = url.pathname.slice(SITE_PREFIX.length);
+      url.pathname = SITE_ROUTES.has(inner) ? inner : '/not-found';
+    }
     const isAuthRoute = AUTH_ROUTES.has(url.pathname);
     const cors = corsHeaders(env, isAuthRoute);
 

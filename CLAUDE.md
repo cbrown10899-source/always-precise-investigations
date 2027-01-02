@@ -7777,6 +7777,17 @@ visitors rather than a history. **A `|| 'default'` on a secret is a missing
 secret that will never announce itself** — when a setup can list the bindings,
 read the list.
 
+### The beacon reports to our own address first
+
+Owner, 2027-01-02: an inquiry arrived at 10:08 PM and Live Visitors showed
+nothing. The Worker had received no request at all: content blockers refuse the
+whole `workers.dev` domain (AdGuard's base filter carries `||workers.dev^`).
+`beacon.js` posts to **`/live-api/`** on the site now, a route `deploy-worker.yml`
+adds to the same Worker, and falls back to workers.dev on a 404, a 405 or no
+answer. Only `/hit`, `/t` and `/health` answer there; the dashboard does not.
+Do Not Track, Global Privacy Control and the owner's own browser still record
+nothing, so **Live Visitors is a minimum, never the count of inquiries**.
+
 ### Diagnostic traffic is kept apart, never deleted
 
 Owner, 2026-12-23. An assistant's own app (the browser names itself `Claude/`,
