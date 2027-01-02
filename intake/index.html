@@ -263,6 +263,10 @@ const FEES = {
      changes is the one string the office reads off the submission. */
   custody:      { label:"Child Custody" },
   relationship: { label:"Spouse / Relationship" },
+  /* BACKGROUND CHECK (owner, 2026-12-29): records work, so it covers the whole
+     state. The same five steps; the subject and objective steps ask what a
+     records check needs instead of a vehicle and a schedule. */
+  background:   { label:"Background Check" },
   process:      { label:"Process Serving" },
   claims:       { label:"Insurance Claim Assignment", billed:true },
   legal:        { label:"Legal Investigation Assignment", billed:true }
@@ -475,6 +479,14 @@ function steps(){
 }
 function isClaims(){ return S.svc==="claims"; }
 function isLegal(){ return S.svc==="legal"; }
+function isBg(){ return S.svc==="background"; }
+/* A check for hiring or renting falls under federal background-report rules, so
+   the office reads those before accepting. `review` is what marks them. */
+const BG_PURPOSES = [
+  { v:"Personal matter" }, { v:"Legal case or court matter" },
+  { v:"Hiring or volunteer screening", review:true }, { v:"Renting or tenant screening", review:true },
+  { v:"Other" } ];
+const BG_CONSENT = ["Yes, and they will sign a consent", "Yes, but no consent yet", "No", "Not sure"];
 
 /* WHAT THIS PAGE CALLS ITSELF, in one place (Unit 37A).
 
@@ -700,7 +712,11 @@ function view(step){
     </label>
     <label class="opt" id="opt-other" onclick="pickSvc('other')">
       <input type="radio" name="svc" ${S.svc==="other"?"checked":""}><b>${FEES.other.label}</b>
-      <div class="desc">Surveillance, locating a person, background research or another private matter. We confirm the fee with you in writing before any work begins.</div>
+      <div class="desc">Surveillance, locating a person or another private matter. We confirm the fee with you in writing before any work begins.</div>
+    </label>
+    <label class="opt" id="opt-background" onclick="pickSvc('background')">
+      <input type="radio" name="svc" ${S.svc==="background"?"checked":""}><b>${FEES.background.label}</b>
+      <div class="desc">Criminal and civil court records, address checks and more, anywhere in Virginia. We review each request and confirm the fee with you in writing before any work begins.</div>
     </label>
     <label class="opt" id="opt-process" onclick="pickSvc('process')">
       <input type="radio" name="svc" ${S.svc==="process"?"checked":""}><b>${FEES.process.label}</b>
@@ -895,6 +911,16 @@ function view(step){
     ${navButtons()}
   </div>`;
 
+  if(step==="subject" && isBg()) return `<div class="card">
+    <h2>Who is the check on?</h2>
+    <p class="lead">Records are matched by name and date of birth, so what you know here helps us tell people with similar names apart. Please do not send a Social Security number.</p>
+    <label class="f"><span>Full name${REQ}</span><input type="text" data-k="s_name" placeholder="First, middle and last, plus any other names used"></label>
+    <label class="f"><span>Date of birth or approximate age${OPT}</span><input type="text" data-k="bg_dob"></label>
+    <label class="f"><span>Last known city or address${OPT}</span><input type="text" data-k="s_addr" placeholder="e.g. Richmond, Virginia"></label>
+    <label class="f"><span>Relationship to you${OPT}</span><input type="text" data-k="s_rel" placeholder="e.g. business partner, family member, defendant"></label>
+    ${navButtons()}
+  </div>`;
+
   if(step==="subject"){
   /* LEGAL-SERVICES.md D9 — the legal door's subject step leads with what the
      CHOSEN SERVICE needs: a locate is about identifying and finding the
@@ -955,6 +981,19 @@ function view(step){
     <p class="hint" id="refnote">Referral documents &mdash; the referral itself, claim notes, restrictions, prior
       reports, photographs &mdash; are attached to the case by the office once the assignment is accepted.
       Nothing uploads from this form, and nothing needs to be attached to submit this assignment.</p>
+    ${navButtons()}
+  </div>`;
+
+  if(step==="objective" && isBg()) return `<div class="card">
+    <h2>About this check</h2>
+    <p class="lead">Some records can only be searched for certain reasons, or with the person's signed consent. We review every request before accepting it.</p>
+    <label class="f"><span>What is the check for?${REQ}</span>
+      <select data-k="bg_purpose"><option value="">Select&hellip;</option>${BG_PURPOSES.map(x => `<option>${x.v}</option>`).join("")}</select></label>
+    <label class="f"><span>Does this person know about the check?${REQ}</span>
+      <select data-k="bg_consent"><option value="">Select&hellip;</option>${BG_CONSENT.map(x => `<option>${x}</option>`).join("")}</select></label>
+    <label class="f"><span>What do you need to know?${REQ}</span><textarea data-k="o_goal" placeholder="e.g. court cases or criminal records before a business deal"></textarea></label>
+    <label class="f"><span>Timeline / urgency${OPT}</span><input type="text" data-k="o_time" placeholder="e.g. before a court date, flexible"></label>
+    <label class="f"><span>Anything else we should know${OPT}</span><textarea data-k="o_notes" placeholder="e.g. safety concerns, protective orders"></textarea></label>
     ${navButtons()}
   </div>`;
 
@@ -1248,6 +1287,11 @@ function validate(step){
       return "Give us the claimant's name — or go back and add the claim number — so the file can be identified.";
     }
   }
+  if(isBg()){
+    if(step==="subject" && !(val.s_name||"").trim()) return "Please enter the full name of the person the check is on.";
+    if(step==="objective" && !val.bg_purpose) return "Please choose what the check is for.";
+    if(step==="objective" && !val.bg_consent) return "Please tell us whether this person knows about the check.";
+  }
   /* The owner's firm line: contact plus a basic case purpose. Everything else
      can follow, but an essentially empty form must not submit. */
   if(step==="objective"){
@@ -1291,6 +1335,15 @@ function buildPayload(){
     submitted_at:new Date().toLocaleString()
   };
   if(DOC_REF) p.doc_ref = DOC_REF;
+  if(isBg()){
+    /* Carried in the two free-text fields every submission already has, so the
+       portal shows them with no change to what it stores. */
+    const review = (BG_PURPOSES.find(x => x.v === val.bg_purpose) || {}).review;
+    p.subject_description = (val.bg_dob||"").trim() ? "Date of birth / age: " + val.bg_dob.trim() : "";
+    p.notes = [review ? "REVIEW BEFORE ACCEPTING: hiring or renting check" : "",
+      "Purpose: " + (val.bg_purpose||""), "Person knows about the check: " + (val.bg_consent||""),
+      val.o_notes||""].filter(Boolean).join("\n");
+  }
   if(isLegal()){
     /* The legal payload (LEGAL-INTAKE.md). Two identities are deliberately
        kept apart: `client_name` is the FIRM'S CLIENT — the party the matter is
@@ -1385,8 +1438,8 @@ function buildPayload(){
     if(val.o_sched_na){ p.known_schedule = ""; p.known_schedule_status = "not_available"; }
     if(val.k_po_na){ p.billing_reference = ""; p.billing_reference_status = "not_available"; }
   }
-  if(val.s_addr_na){ p.subject_address = ""; p.subject_address_status = "not_available"; }
-  if(val.s_desc_na){ p.subject_description = ""; p.subject_description_status = "not_available"; }
+  if(val.s_addr_na && !isBg()){ p.subject_address = ""; p.subject_address_status = "not_available"; }
+  if(val.s_desc_na && !isBg()){ p.subject_description = ""; p.subject_description_status = "not_available"; }
   return p;
 }
 /* What a submission is allowed to tell a third party.
